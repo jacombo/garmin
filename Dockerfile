@@ -26,8 +26,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*
 
 # Install pyhgtmap in a venv inheriting apt-provided shapely/pyproj/requests
-RUN python3 -m venv --system-site-packages /opt/venv \
- && /opt/venv/bin/pip install --no-cache-dir pyhgtmap==4.1
+# g++ and python3-dev are needed on aarch64 where pybind11-rdp builds from source
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    g++ \
+    python3-dev \
+ && python3 -m venv --system-site-packages /opt/venv \
+ && /opt/venv/bin/pip install --no-cache-dir pyhgtmap==4.1 \
+ && apt-get purge -y --auto-remove g++ python3-dev \
+ && rm -rf /var/lib/apt/lists/*
 
 # Install mkgmap and splitter
 RUN mkdir -p /opt/mkgmap /opt/splitter \
