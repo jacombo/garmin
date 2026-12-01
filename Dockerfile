@@ -49,6 +49,15 @@ COPY config/ /app/config/
 COPY scripts/ /app/scripts/
 COPY styles/ /app/styles/
 
+# Validate mkgmap styles and TYP generation at build time
+RUN java -jar /opt/mkgmap/mkgmap.jar --style-file=/app/styles/mtb --check-styles \
+ && java -jar /opt/mkgmap/mkgmap.jar --style-file=/app/styles/road --check-styles \
+ && python3 /app/scripts/generate_typ.py --variant mtb --family-id 6311 --out /tmp/mtb.txt \
+ && python3 /app/scripts/generate_typ.py --variant road --family-id 6312 --out /tmp/road.txt \
+ && java -cp /opt/mkgmap/mkgmap.jar uk.me.parabola.mkgmap.main.TypCompiler /tmp/mtb.txt /tmp/mtb.typ \
+ && java -cp /opt/mkgmap/mkgmap.jar uk.me.parabola.mkgmap.main.TypCompiler /tmp/road.txt /tmp/road.typ \
+ && rm -f /tmp/mtb.txt /tmp/mtb.typ /tmp/road.txt /tmp/road.typ
+
 RUN mkdir -p /data /output /work
 
 ENTRYPOINT ["python3", "/app/scripts/entrypoint.py"]

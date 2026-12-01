@@ -227,7 +227,7 @@ def build_variant(
         charset_flag,
         "--route",
         "--drive-on=detect,right",
-        "--check-roundabouts",
+        "--fix-roundabout-direction",
         "--make-opposite-cycleways",
         "--add-pois-to-areas",
         "--pois-to-areas-placement=entrance=main;entrance=yes;building=entrance",
