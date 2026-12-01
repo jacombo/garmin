@@ -1,0 +1,71 @@
+# Garmin CykloPRO – Docker generátor cyklistických map
+
+Kontejnerizovaný generátor minimalistických cyklistických map pro Garmin Edge a BaseCamp v duchu map **BezPodpory PRO**, postavený nad OpenStreetMap, `osmium-tool`, `pyhgtmap`, `splitter` a `mkgmap`.
+
+## Co mapy umí (všechny PRO funkce)
+
+- **Dvě varianty (`MTB` a `ROAD`)** s oddělenými Family ID a Tile ID – v BaseCampu i na zařízení je lze mít nainstalované současně:
+  - **MTB**: cyklotrasy, červená/modrá/zelená/žlutá turistická značka (KČT + `osmc:symbol`), vrstevnice, pole, elektrické vedení, výrazné pěšiny.
+  - **ROAD**: minimalistická verze pro silnici a lehký gravel – cyklotrasy, vrstevnice, bez turistických tras, polí a elektrického vedení, tenké pěšiny.
+- **Rozšířené hlášení odboček**: názvy cest obsahují značení trasy a povrch (`Modra, Pesina`, `Zelena, Sut`, `Polnacka`, `Cyklo 12, Asfalt` atd.).
+- **Prioritizace cyklotras při navigaci**: cyklotrasy a klidné cesty mají vyšší směrovací třídu, silnice I. třídy jsou potlačené a dálnice jsou pro kolo zakázané (v Garminu **nezapínejte** volbu *„Vyhnout se hlavním silnicím“*).
+- **Příhraniční přesah ~50 km**: u Česka (`cz`) a Slovenska (`sk`) se automaticky stáhnou sousední regiony, oříznou na polygon s 50 km bufferem a sloučí.
+- **Výškový model (DEM) + vrstevnice**: výšková data se automaticky stahují z **Copernicus DEM GLO-30** (převod do `.hgt`), nebo můžete do `./data/hgt/` vložit přesné LiDAR `.hgt` soubory od **Sonnyho** (`sonny.4lima.de`) – lokální soubory mají vždy přednost.
+- **Minimalistická paleta a ikony**: vysoký kontrast na displejích Garmin Edge (krémové pozadí `#f8fcc8`, jasně zelené lesy `#48fc10`, barevně oddělené cyklotrasy a turistické značky podél cest, 9 přehledných kategorií POI: voda, obchod, občerstvení, ubytování, přístřešek, WC, lékárna, bankomat, nabíjení elektrokol).
+- **Podporované regiony**: `cz`, `sk`, `de`, `pl`, `at`, `si`, `al`, `it`, `ma` (nebo `all`).
+
+## Rychlý start (Docker)
+
+### 1. Sestavení image
+```bash
+docker compose build
+```
+
+### 2. Vygenerování map pro Česko (+50 km přesah, MTB + ROAD + BaseCamp)
+```bash
+docker compose run --rm garmin-maps --region cz --variant both --basecamp
+```
+
+Výstup najdete ve složce `./output/`:
+- `cz_mtb.img` – zkopírujte do `Garmin/` v zařízení (např. jako `cz_mtb.img`)
+- `cz_road.img` – zkopírujte do `Garmin/` v zařízení
+- `cz_mtb_basecamp.zip`, `cz_road_basecamp.zip` – rozbalte do `C:\ProgramData\Garmin\Maps` (Windows) nebo `~/Library/Application Support/Garmin/Maps` (macOS)
+
+### Další příklady použití
+
+```bash
+# Seznam všech předkonfigurovaných regionů
+docker compose run --rm garmin-maps --list-regions
+
+# Pouze MTB verze Slovenska s 50km přesahem
+docker compose run --rm garmin-maps --region sk --variant mtb
+
+# Rakousko s 10m vrstevnicemi a UTF-8 diakritikou (pro novější Garmin Edge)
+docker compose run --rm garmin-maps --region at --contour-step 10 --unicode
+
+# Větší regiony (Německo, Itálie) – zvyšte paměť pro Java VM
+JAVA_XMX=8G docker compose run --rm garmin-maps --region it --variant road
+
+# Vynutit nové stažení OSM dat (např. týdenní cron každé pondělí)
+docker compose run --rm garmin-maps --region cz --variant both --refresh
+```
+
+## Vlastní výšková data (Sonny LiDAR DTM)
+
+Pokud chcete použít LiDAR `.hgt` soubory z [sonny.4lima.de](https://sonny.4lima.de/) místo automatického Copernicus GLO-30:
+1. Rozbalte `.hgt` soubory (např. `N50E014.hgt`, `N49E016.hgt`...) do složky `./data/hgt/`.
+2. Pokud chcete přegenerovat vrstevnice ze Sonnyho dat, smažte cache ve `./data/contours/` nebo přidejte `--refresh`.
+
+## Struktura projektu
+
+- [Dockerfile](Dockerfile) – Debian Bookworm + OpenJDK 17, `osmium-tool`, `gdal-bin`, `pyhgtmap`, `splitter-r654`, `mkgmap-r4924`
+- [docker-compose.yml](docker-compose.yml) – spouštěcí konfigurace s cache volume `./data` a výstupem `./output`
+- [config/regions.json](config/regions.json) – definice regionů, sousedů pro 50km přesah a Family/Map ID
+- [scripts/entrypoint.py](scripts/entrypoint.py) – hlavní orchestrátor buildu
+- [scripts/geo_utils.py](scripts/geo_utils.py) – 50km bufferování `.poly` polygonů a stahování/konverze DEM `.hgt`
+- [scripts/generate_typ.py](scripts/generate_typ.py) – generátor TYP souborů (barvy, offsetové linie tras, 18×18 POI ikony)
+- [styles/mtb/](styles/mtb/lines) & [styles/road/](styles/road/lines) – `mkgmap` styly pro MTB a ROAD
+
+## Licence dat
+
+Mapová data © přispěvatelé [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL). Výšková data Copernicus DEM GLO-30 (ESA / Copernicus) nebo Sonny DTM (CC BY 4.0).
