@@ -21,6 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-shapely \
     python3-venv \
     tar \
+    tzdata \
     unzip \
     zip \
  && rm -rf /var/lib/apt/lists/*

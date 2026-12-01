@@ -31,6 +31,28 @@ Výstup najdete ve složce `./output/`:
 - `cz_road.img` – zkopírujte do `Garmin/` v zařízení
 - `cz_mtb_basecamp.zip`, `cz_road_basecamp.zip` – rozbalte do `C:\ProgramData\Garmin\Maps` (Windows) nebo `~/Library/Application Support/Garmin/Maps` (macOS)
 
+### 3. Automatické denní generování všech map v 1:00 ráno
+
+Služba `garmin-scheduler` v `docker-compose.yml` běží na pozadí a každý den v **01:00** (`TZ=Europe/Prague`) stáhne čerstvé OSM podklady (`--refresh`) a přegeneruje všechny nakonfigurované regiony (MTB + ROAD + BaseCamp). Vrstevnice zůstávají nacachované, pokud nepřidáte `--refresh-contours`.
+
+```bash
+# Spuštění automatického plánovače na pozadí
+docker compose up -d
+
+# Sledování logů
+docker compose logs -f garmin-scheduler
+
+# Okamžité testovací spuštění při startu kontejneru (pro velké regiony doporučeno JAVA_XMX=8G)
+JAVA_XMX=8G RUN_ON_START=true docker compose up -d
+```
+
+Volitelné proměnné prostředí pro `garmin-scheduler`:
+- `SCHEDULE_TIME` (výchozí `01:00`), `TZ` (výchozí `Europe/Prague`)
+- `SCHEDULE_REGIONS` (výchozí `all`, nebo např. `cz,sk`)
+- `SCHEDULE_VARIANT` (`both`, `mtb`, `road`, výchozí `both`)
+- `SCHEDULE_BASECAMP` (`true`/`false`, výchozí `true`)
+- `RUN_ON_START` (`true`/`false`, výchozí `false`)
+
 ### Další příklady použití
 
 ```bash
@@ -46,7 +68,7 @@ docker compose run --rm garmin-maps --region at --contour-step 10 --unicode
 # Větší regiony (Německo, Itálie) – zvyšte paměť pro Java VM
 JAVA_XMX=8G docker compose run --rm garmin-maps --region it --variant road
 
-# Vynutit nové stažení OSM dat (např. týdenní cron každé pondělí)
+# Vynutit nové stažení OSM dat (vrstevnice zůstanou nacachované; pro přegenerování vrstevnic přidejte --refresh-contours)
 docker compose run --rm garmin-maps --region cz --variant both --refresh
 ```
 
@@ -54,14 +76,15 @@ docker compose run --rm garmin-maps --region cz --variant both --refresh
 
 Pokud chcete použít LiDAR `.hgt` soubory z [sonny.4lima.de](https://sonny.4lima.de/) místo automatického Copernicus GLO-30:
 1. Rozbalte `.hgt` soubory (např. `N50E014.hgt`, `N49E016.hgt`...) do složky `./data/hgt/`.
-2. Pokud chcete přegenerovat vrstevnice ze Sonnyho dat, smažte cache ve `./data/contours/` nebo přidejte `--refresh`.
+2. Pokud chcete přegenerovat vrstevnice ze Sonnyho dat, smažte cache ve `./data/contours/` nebo přidejte `--refresh-contours`.
 
 ## Struktura projektu
 
 - [Dockerfile](Dockerfile) – Debian Bookworm + OpenJDK 17, `osmium-tool`, `gdal-bin`, `pyhgtmap`, `splitter-r654`, `mkgmap-r4924`
-- [docker-compose.yml](docker-compose.yml) – spouštěcí konfigurace s cache volume `./data` a výstupem `./output`
+- [docker-compose.yml](docker-compose.yml) – služby `garmin-scheduler` (denní běh v 01:00) a `garmin-maps` (ruční spuštění)
 - [config/regions.json](config/regions.json) – definice regionů, sousedů pro 50km přesah a Family/Map ID
 - [scripts/entrypoint.py](scripts/entrypoint.py) – hlavní orchestrátor buildu
+- [scripts/scheduler.py](scripts/scheduler.py) – denní plánovač pro Docker (`01:00`)
 - [scripts/geo_utils.py](scripts/geo_utils.py) – 50km bufferování `.poly` polygonů a stahování/konverze DEM `.hgt`
 - [scripts/generate_typ.py](scripts/generate_typ.py) – generátor TYP souborů (barvy, offsetové linie tras, 18×18 POI ikony)
 - [styles/mtb/](styles/mtb/lines) & [styles/road/](styles/road/lines) – `mkgmap` styly pro MTB a ROAD
