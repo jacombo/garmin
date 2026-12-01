@@ -21,6 +21,7 @@ from geo_utils import (
     write_poly,
 )
 from generate_typ import write_typ_file
+from generate_web import write_sharing_page
 
 CONFIG_PATH = Path("/app/config/regions.json")
 STYLES_DIR = Path("/app/styles")
@@ -451,6 +452,11 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="List all configured regions and exit",
     )
+    parser.add_argument(
+        "--web-only",
+        action="store_true",
+        help="Only regenerate /output/index.html from existing output files",
+    )
     return parser.parse_args()
 
 
@@ -461,6 +467,10 @@ def main() -> int:
     if args.list_regions:
         for key, cfg in regions.items():
             print(f"{key:4s} - {cfg['display_name']} (buffer={cfg['default_buffer_km']}km, source={cfg['geofabrik']})")
+        return 0
+
+    if args.web_only:
+        write_sharing_page(CONFIG_PATH, OUTPUT_DIR)
         return 0
 
     targets = list(regions.keys()) if args.region == "all" else [r.strip().lower() for r in args.region.split(",")]
@@ -476,6 +486,7 @@ def main() -> int:
         print(f"############################################################")
         try:
             build_region(args, target, regions[target])
+            write_sharing_page(CONFIG_PATH, OUTPUT_DIR)
         except Exception as exc:
             if not args.continue_on_error:
                 raise

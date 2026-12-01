@@ -53,6 +53,20 @@ Volitelné proměnné prostředí pro `garmin-scheduler`:
 - `SCHEDULE_BASECAMP` (`true`/`false`, výchozí `true`)
 - `RUN_ON_START` (`true`/`false`, výchozí `false`)
 
+### 4. Webová stránka pro sdílení map
+
+Po každém vygenerování mapy (i při startu plánovače) se automaticky aktualizuje statická stránka `./output/index.html` s odkazy na stažení všech vygenerovaných `.img` a BaseCamp `.zip` souborů, velikostí, datem aktualizace, legendou a návodem.
+
+Při spuštění `docker compose up -d` běží zároveň lehký webový server `garmin-web` (`nginx:alpine`), který složku `./output/` zpřístupňuje na portu `8080` (lze změnit přes `WEB_PORT`):
+
+```bash
+# Spuštění plánovače + webu pro sdílení na http://localhost:8080
+docker compose up -d
+
+# Pouze přegenerovat HTML stránku podle aktuálních souborů v ./output/
+docker compose run --rm garmin-maps --web-only
+```
+
 ### Další příklady použití
 
 ```bash
@@ -81,10 +95,11 @@ Pokud chcete použít LiDAR `.hgt` soubory z [sonny.4lima.de](https://sonny.4lim
 ## Struktura projektu
 
 - [Dockerfile](Dockerfile) – Debian Bookworm + OpenJDK 17, `osmium-tool`, `gdal-bin`, `pyhgtmap`, `splitter-r654`, `mkgmap-r4924`
-- [docker-compose.yml](docker-compose.yml) – služby `garmin-scheduler` (denní běh v 01:00) a `garmin-maps` (ruční spuštění)
+- [docker-compose.yml](docker-compose.yml) – služby `garmin-scheduler` (denní běh v 01:00), `garmin-web` (nginx pro sdílení na portu 8080) a `garmin-maps` (ruční spuštění)
 - [config/regions.json](config/regions.json) – definice regionů, sousedů pro 50km přesah a Family/Map ID
 - [scripts/entrypoint.py](scripts/entrypoint.py) – hlavní orchestrátor buildu
 - [scripts/scheduler.py](scripts/scheduler.py) – denní plánovač pro Docker (`01:00`)
+- [scripts/generate_web.py](scripts/generate_web.py) – generátor statické HTML stránky `./output/index.html` pro sdílení map
 - [scripts/geo_utils.py](scripts/geo_utils.py) – 50km bufferování `.poly` polygonů a stahování/konverze DEM `.hgt`
 - [scripts/generate_typ.py](scripts/generate_typ.py) – generátor TYP souborů (barvy, offsetové linie tras, 18×18 POI ikony)
 - [styles/mtb/](styles/mtb/lines) & [styles/road/](styles/road/lines) – `mkgmap` styly pro MTB a ROAD

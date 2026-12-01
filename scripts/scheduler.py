@@ -10,6 +10,8 @@ import sys
 import threading
 from datetime import datetime, timedelta
 
+from generate_web import write_sharing_page
+
 STOP_EVENT = threading.Event()
 
 
@@ -81,6 +83,8 @@ def main() -> int:
         f"[scheduler] Configured daily run at {hour:02d}:{minute:02d} "
         f"(regions={regions}, variant={variant}, basecamp={basecamp}, run_on_start={run_on_start})"
     )
+
+    write_sharing_page()
 
     if run_on_start and not STOP_EVENT.is_set():
         run_build(regions, variant, basecamp)
