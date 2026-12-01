@@ -1,0 +1,4 @@
+levels = 0:24, 1:22, 2:20, 3:18, 4:16, 5:14
+overview-levels = 6:12
+name-tag-list = name:cs,name,int_name
+extra-used-tags = kct_red kct_yellow kct_blue kct_green osmc:symbol surface tracktype smoothness bicycle foot access oneway:bicycle mtb:scale sac_scale intermittent

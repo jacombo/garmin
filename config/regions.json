@@ -1,0 +1,104 @@
+{
+  "cz": {
+    "name": "Cesko",
+    "display_name": "Cesko CykloPRO",
+    "geofabrik": "europe/czech-republic",
+    "neighbors": [
+      "europe/slovakia",
+      "europe/poland",
+      "europe/austria",
+      "europe/germany/bayern",
+      "europe/germany/sachsen"
+    ],
+    "default_buffer_km": 50,
+    "family_id_base": 6310,
+    "map_id_base": 63100000,
+    "coastal": false
+  },
+  "sk": {
+    "name": "Slovensko",
+    "display_name": "Slovensko CykloPRO",
+    "geofabrik": "europe/slovakia",
+    "neighbors": [
+      "europe/czech-republic",
+      "europe/poland",
+      "europe/austria",
+      "europe/hungary",
+      "europe/ukraine"
+    ],
+    "default_buffer_km": 50,
+    "family_id_base": 6320,
+    "map_id_base": 63200000,
+    "coastal": false
+  },
+  "de": {
+    "name": "Nemecko",
+    "display_name": "Nemecko CykloPRO",
+    "geofabrik": "europe/germany",
+    "neighbors": [],
+    "default_buffer_km": 0,
+    "family_id_base": 6330,
+    "map_id_base": 63300000,
+    "coastal": true
+  },
+  "pl": {
+    "name": "Polsko",
+    "display_name": "Polsko CykloPRO",
+    "geofabrik": "europe/poland",
+    "neighbors": [],
+    "default_buffer_km": 0,
+    "family_id_base": 6340,
+    "map_id_base": 63400000,
+    "coastal": true
+  },
+  "at": {
+    "name": "Rakousko",
+    "display_name": "Rakousko CykloPRO",
+    "geofabrik": "europe/austria",
+    "neighbors": [],
+    "default_buffer_km": 0,
+    "family_id_base": 6350,
+    "map_id_base": 63500000,
+    "coastal": false
+  },
+  "si": {
+    "name": "Slovinsko",
+    "display_name": "Slovinsko CykloPRO",
+    "geofabrik": "europe/slovenia",
+    "neighbors": [],
+    "default_buffer_km": 0,
+    "family_id_base": 6360,
+    "map_id_base": 63600000,
+    "coastal": true
+  },
+  "al": {
+    "name": "Albanie",
+    "display_name": "Albanie CykloPRO",
+    "geofabrik": "europe/albania",
+    "neighbors": [],
+    "default_buffer_km": 0,
+    "family_id_base": 6370,
+    "map_id_base": 63700000,
+    "coastal": true
+  },
+  "it": {
+    "name": "Italie",
+    "display_name": "Italie CykloPRO",
+    "geofabrik": "europe/italy",
+    "neighbors": [],
+    "default_buffer_km": 0,
+    "family_id_base": 6380,
+    "map_id_base": 63800000,
+    "coastal": true
+  },
+  "ma": {
+    "name": "Maroko",
+    "display_name": "Maroko CykloPRO",
+    "geofabrik": "africa/morocco",
+    "neighbors": [],
+    "default_buffer_km": 0,
+    "family_id_base": 6390,
+    "map_id_base": 63900000,
+    "coastal": true
+  }
+}

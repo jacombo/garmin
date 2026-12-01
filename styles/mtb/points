@@ -1,0 +1,53 @@
+# CykloPRO MTB - Minimalist cycling-focused POIs
+
+# Settlements & peaks
+place=city [0x0400 resolution 14]
+place=town [0x0800 resolution 16]
+place=village [0x0900 resolution 18]
+place=hamlet | place=suburb [0x0b00 resolution 20]
+natural=peak & name=* { name '${name} (${ele}m)' | '${name}' } [0x6616 resolution 20]
+
+# Water / Springs (Pramen, pitna voda)
+amenity=drinking_water | (natural=spring & drinking_water!=no) | (man_made=water_tap & drinking_water!=no) | amenity=water_point {
+  name '${name}' | 'Pramen / Voda';
+} [0x5000 resolution 22]
+
+# Shops (Obchod)
+shop=supermarket | shop=convenience | shop=bakery | shop=grocery | shop=general | shop=greengrocer | shop=butcher | shop=bicycle {
+  name '${name}' | 'Obchod';
+} [0x2e02 resolution 22]
+
+# Food & Drink (Obcerstveni)
+amenity=restaurant | amenity=pub | amenity=cafe | amenity=fast_food | amenity=biergarten | amenity=bar | amenity=food_court {
+  name '${name}' | 'Obcerstveni';
+} [0x2a02 resolution 22]
+
+# Lodging (Ubytovani)
+tourism=hotel | tourism=guest_house | tourism=hostel | tourism=apartment | tourism=motel | tourism=camp_site | tourism=chalet {
+  name '${name}' | 'Ubytovani';
+} [0x2b01 resolution 22]
+
+# Shelters (Pristresek)
+amenity=shelter | tourism=wilderness_hut | tourism=alpine_hut | bivouac=yes {
+  name '${name}' | 'Pristresek';
+} [0x2b03 resolution 22]
+
+# Toilets (WC)
+amenity=toilets {
+  name 'WC';
+} [0x4e00 resolution 22]
+
+# Pharmacy (Lekarna)
+amenity=pharmacy {
+  name '${name}' | 'Lekarna';
+} [0x2e05 resolution 22]
+
+# ATM (Bankomat)
+amenity=atm | (amenity=bank & atm=yes) {
+  name '${name}' | 'Bankomat';
+} [0x2f06 resolution 22]
+
+# E-bike charging (Nabijeni elektrokol)
+amenity=charging_station & (bicycle=yes | scooter=yes | e-bike=yes | motor_vehicle=no) {
+  name '${name}' | 'Nabijeni elektrokol';
+} [0x2f16 resolution 22]

@@ -1,0 +1,14 @@
+services:
+  garmin-maps:
+    build: .
+    image: garmin-cyklo-pro:latest
+    environment:
+      - JAVA_XMX=${JAVA_XMX:-4G}
+      - TZ=Europe/Prague
+    volumes:
+      - ./data:/data
+      - ./output:/output
+    # Example overrides when invoking:
+    # docker compose run --rm garmin-maps --region cz --variant both
+    # docker compose run --rm garmin-maps --region sk --variant mtb --basecamp
+    command: ["--region", "cz", "--variant", "both", "--basecamp"]

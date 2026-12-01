@@ -1,0 +1,8 @@
+# CykloPRO ROAD - Route relations (cycle routes only)
+
+type=route & (route=bicycle | route=mtb) & state!=proposed {
+  apply {
+    set bp_cycle=yes;
+    add bp_cycle_ref='${ref}';
+  }
+}

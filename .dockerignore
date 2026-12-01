@@ -1,0 +1,7 @@
+data/
+output/
+work/
+.git/
+__pycache__/
+*.img
+*.zip
