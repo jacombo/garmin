@@ -4,6 +4,8 @@ services:
     image: garmin-cyklo-pro:latest
     restart: unless-stopped
     entrypoint: [ "python3", "/app/scripts/scheduler.py" ]
+    ports:
+      - "${WEB_PORT:-6000}:${WEB_PORT:-6000}"
     environment:
       - JAVA_XMX=${JAVA_XMX:-4G}
       - TZ=${TZ:-Europe/Prague}
@@ -12,17 +14,11 @@ services:
       - SCHEDULE_VARIANT=${SCHEDULE_VARIANT:-both}
       - SCHEDULE_BASECAMP=${SCHEDULE_BASECAMP:-true}
       - RUN_ON_START=${RUN_ON_START:-false}
+      - WEB_ENABLED=${WEB_ENABLED:-true}
+      - WEB_PORT=${WEB_PORT:-6000}
     volumes:
       - ./data:/data
       - ./output:/output
-
-  garmin-web:
-    image: nginx:alpine
-    restart: unless-stopped
-    ports:
-      - "${WEB_PORT:-6000}:80"
-    volumes:
-      - ./output:/usr/share/nginx/html:ro
 
   garmin-maps:
     build: .

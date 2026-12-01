@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import functools
+import http.server
 import os
 import signal
 import subprocess
@@ -13,6 +15,29 @@ from datetime import datetime, timedelta
 from generate_web import write_sharing_page
 
 STOP_EVENT = threading.Event()
+
+
+class _ReuseThreadingHTTPServer(http.server.ThreadingHTTPServer):
+    allow_reuse_address = True
+
+
+class _OutputHandler(http.server.SimpleHTTPRequestHandler):
+    def send_head(self):
+        # Hide dotfiles (e.g., .index.html.tmp)
+        clean_path = self.path.split("?", 1)[0].split("#", 1)[0]
+        if any(part.startswith(".") for part in clean_path.split("/") if part):
+            self.send_error(404, "Not found")
+            return None
+        return super().send_head()
+
+
+def start_web_server(port: int, directory: str = "/output") -> _ReuseThreadingHTTPServer:
+    handler = functools.partial(_OutputHandler, directory=directory)
+    server = _ReuseThreadingHTTPServer(("0.0.0.0", port), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    print(f"[web] Serving {directory} on http://0.0.0.0:{port}")
+    return server
 
 
 def _handle_signal(signum: int, _frame) -> None:
@@ -86,17 +111,26 @@ def main() -> int:
 
     write_sharing_page()
 
-    if run_on_start and not STOP_EVENT.is_set():
-        run_build(regions, variant, basecamp)
+    web_enabled = os.environ.get("WEB_ENABLED", "true").lower() in ("1", "true", "yes", "on")
+    web_port = int(os.environ.get("WEB_PORT", "6000"))
+    web_server = start_web_server(web_port) if web_enabled else None
 
-    while not STOP_EVENT.is_set():
-        now = datetime.now()
-        target = next_run_datetime(now, hour, minute)
-        wait_seconds = max(0.0, (target - now).total_seconds())
-        print(f"[scheduler] Next scheduled build at {target.isoformat(timespec='seconds')} (in {wait_seconds / 3600:.2f}h)")
-        if STOP_EVENT.wait(timeout=wait_seconds):
-            break
-        run_build(regions, variant, basecamp)
+    try:
+        if run_on_start and not STOP_EVENT.is_set():
+            run_build(regions, variant, basecamp)
+
+        while not STOP_EVENT.is_set():
+            now = datetime.now()
+            target = next_run_datetime(now, hour, minute)
+            wait_seconds = max(0.0, (target - now).total_seconds())
+            print(f"[scheduler] Next scheduled build at {target.isoformat(timespec='seconds')} (in {wait_seconds / 3600:.2f}h)")
+            if STOP_EVENT.wait(timeout=wait_seconds):
+                break
+            run_build(regions, variant, basecamp)
+    finally:
+        if web_server is not None:
+            web_server.shutdown()
+            web_server.server_close()
 
     print("[scheduler] Exited cleanly.")
     return 0

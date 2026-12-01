@@ -57,10 +57,10 @@ Volitelné proměnné prostředí pro `garmin-scheduler`:
 
 Po každém vygenerování mapy (i při startu plánovače) se automaticky aktualizuje statická stránka `./output/index.html` s odkazy na stažení všech vygenerovaných `.img` a BaseCamp `.zip` souborů, velikostí, datem aktualizace, legendou a návodem.
 
-Při spuštění `docker compose up -d` běží zároveň lehký webový server `garmin-web` (`nginx:alpine`), který složku `./output/` zpřístupňuje na portu `8080` (lze změnit přes `WEB_PORT`):
+Při spuštění `docker compose up -d` zpřístupňuje přímo služba `garmin-scheduler` (vestavěný Python HTTP server, bez potřeby dalšího nginx kontejneru) složku `./output/` na portu `6000` (lze změnit přes `WEB_PORT` nebo vypnout přes `WEB_ENABLED=false`):
 
 ```bash
-# Spuštění plánovače + webu pro sdílení na http://localhost:8080
+# Spuštění plánovače + webu pro sdílení na http://localhost:6000
 docker compose up -d
 
 # Pouze přegenerovat HTML stránku podle aktuálních souborů v ./output/
@@ -95,7 +95,7 @@ Pokud chcete použít LiDAR `.hgt` soubory z [sonny.4lima.de](https://sonny.4lim
 ## Struktura projektu
 
 - [Dockerfile](Dockerfile) – Debian Bookworm + OpenJDK 17, `osmium-tool`, `gdal-bin`, `pyhgtmap`, `splitter-r654`, `mkgmap-r4924`
-- [docker-compose.yml](docker-compose.yml) – služby `garmin-scheduler` (denní běh v 01:00), `garmin-web` (nginx pro sdílení na portu 8080) a `garmin-maps` (ruční spuštění)
+- [docker-compose.yml](docker-compose.yml) – služby `garmin-scheduler` (denní běh v 01:00 + vestavěný web pro sdílení na portu 6000) a `garmin-maps` (ruční spuštění)
 - [config/regions.json](config/regions.json) – definice regionů, sousedů pro 50km přesah a Family/Map ID
 - [scripts/entrypoint.py](scripts/entrypoint.py) – hlavní orchestrátor buildu
 - [scripts/scheduler.py](scripts/scheduler.py) – denní plánovač pro Docker (`01:00`)
