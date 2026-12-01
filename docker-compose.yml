@@ -3,7 +3,7 @@ services:
     build: .
     image: garmin-cyklo-pro:latest
     restart: unless-stopped
-    entrypoint: ["python3", "/app/scripts/scheduler.py"]
+    entrypoint: [ "python3", "/app/scripts/scheduler.py" ]
     environment:
       - JAVA_XMX=${JAVA_XMX:-4G}
       - TZ=${TZ:-Europe/Prague}
@@ -20,14 +20,14 @@ services:
     image: nginx:alpine
     restart: unless-stopped
     ports:
-      - "${WEB_PORT:-8080}:80"
+      - "${WEB_PORT:-6000}:80"
     volumes:
       - ./output:/usr/share/nginx/html:ro
 
   garmin-maps:
     build: .
     image: garmin-cyklo-pro:latest
-    profiles: ["manual"]
+    profiles: [ "manual" ]
     environment:
       - JAVA_XMX=${JAVA_XMX:-4G}
       - TZ=${TZ:-Europe/Prague}
@@ -37,4 +37,4 @@ services:
     # Example manual runs:
     # docker compose run --rm garmin-maps --region cz --variant both --basecamp
     # docker compose run --rm garmin-maps --region sk --variant mtb --basecamp
-    command: ["--region", "cz", "--variant", "both", "--basecamp"]
+    command: [ "--region", "cz", "--variant", "both", "--basecamp" ]
