@@ -19,6 +19,9 @@ services:
     volumes:
       - ./data:/data
       - ./output:/output
+    networks:
+      - default
+      - nginx_frontend_net
 
   garmin-maps:
     build: .
@@ -34,3 +37,7 @@ services:
     # docker compose run --rm garmin-maps --region cz --variant both --basecamp
     # docker compose run --rm garmin-maps --region sk --variant mtb --basecamp
     command: [ "--region", "cz", "--variant", "both", "--basecamp" ]
+
+networks:
+  nginx_frontend_net:
+    external: true
