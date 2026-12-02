@@ -31,9 +31,9 @@ Výstup najdete ve složce `./output/`:
 - `cz_road.img` – zkopírujte do `Garmin/` v zařízení
 - `cz_mtb_basecamp.zip`, `cz_road_basecamp.zip` – rozbalte do `C:\ProgramData\Garmin\Maps` (Windows) nebo `~/Library/Application Support/Garmin/Maps` (macOS)
 
-### 3. Automatické denní generování všech map v 1:00 ráno
+### 3. Automatické denní generování map v 1:00 ráno
 
-Služba `garmin-scheduler` v `docker-compose.yml` běží na pozadí a každý den v **01:00** (`TZ=Europe/Prague`) stáhne čerstvé OSM podklady (`--refresh`) a přegeneruje všechny nakonfigurované regiony (MTB + ROAD + BaseCamp). Vrstevnice zůstávají nacachované, pokud nepřidáte `--refresh-contours`.
+Služba `garmin-scheduler` v `docker-compose.yml` běží na pozadí a každý den v **01:00** (`TZ=Europe/Prague`) stáhne čerstvé OSM podklady (`--refresh`) a přegeneruje mapy pro výchozí region `cz` (MTB + ROAD + BaseCamp, včetně 50km příhraničního přesahu). Vrstevnice zůstávají nacachované, pokud nepřidáte `--refresh-contours`.
 
 ```bash
 # Spuštění automatického plánovače na pozadí
@@ -48,7 +48,7 @@ JAVA_XMX=8G RUN_ON_START=true docker compose up -d
 
 Volitelné proměnné prostředí pro `garmin-scheduler`:
 - `SCHEDULE_TIME` (výchozí `01:00`), `TZ` (výchozí `Europe/Prague`)
-- `SCHEDULE_REGIONS` (výchozí `all`, nebo např. `cz,sk`)
+- `SCHEDULE_REGIONS` (výchozí `cz`, nebo např. `cz,sk` či `all`)
 - `SCHEDULE_VARIANT` (`both`, `mtb`, `road`, výchozí `both`)
 - `SCHEDULE_BASECAMP` (`true`/`false`, výchozí `true`)
 - `RUN_ON_START` (`true`/`false`, výchozí `false`)

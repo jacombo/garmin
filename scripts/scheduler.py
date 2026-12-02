@@ -98,7 +98,7 @@ def main() -> int:
     signal.signal(signal.SIGINT, _handle_signal)
 
     schedule_time = os.environ.get("SCHEDULE_TIME", "01:00")
-    regions = os.environ.get("SCHEDULE_REGIONS", "all")
+    regions = os.environ.get("SCHEDULE_REGIONS", "cz")
     variant = os.environ.get("SCHEDULE_VARIANT", "both")
     basecamp = os.environ.get("SCHEDULE_BASECAMP", "true").lower() in ("1", "true", "yes", "on")
     run_on_start = os.environ.get("RUN_ON_START", "false").lower() in ("1", "true", "yes", "on")
