@@ -109,7 +109,7 @@ def main() -> int:
         f"(regions={regions}, variant={variant}, basecamp={basecamp}, run_on_start={run_on_start})"
     )
 
-    write_sharing_page()
+    write_sharing_page(regions=regions)
 
     web_enabled = os.environ.get("WEB_ENABLED", "true").lower() in ("1", "true", "yes", "on")
     web_port = int(os.environ.get("WEB_PORT", "6000"))
@@ -118,6 +118,7 @@ def main() -> int:
     try:
         if run_on_start and not STOP_EVENT.is_set():
             run_build(regions, variant, basecamp)
+            write_sharing_page(regions=regions)
 
         while not STOP_EVENT.is_set():
             now = datetime.now()
@@ -127,6 +128,7 @@ def main() -> int:
             if STOP_EVENT.wait(timeout=wait_seconds):
                 break
             run_build(regions, variant, basecamp)
+            write_sharing_page(regions=regions)
     finally:
         if web_server is not None:
             web_server.shutdown()
