@@ -18,6 +18,7 @@ from geo_utils import (
     ensure_hgt_files,
     get_hgt_tiles_for_polygon,
     parse_poly,
+    union_polygons,
     write_poly,
 )
 from generate_typ import write_typ_file
@@ -31,6 +32,35 @@ WORK_DIR = Path("/work")
 GEOFABRIK_BASE = "https://download.geofabrik.de"
 THKUKUK_SEA_URL = "https://www.thkukuk.de/osm/data/sea-latest.zip"
 THKUKUK_BOUNDS_URL = "https://www.thkukuk.de/osm/data/bounds-latest.zip"
+
+VARIANT_SPECS = {
+    "mtb": {"offset": 1, "style": "mtb", "label": "MTB", "short": "mtb", "allow_dem": True},
+    "road": {"offset": 2, "style": "road", "label": "ROAD", "short": "road", "allow_dem": True},
+    "gravel": {"offset": 3, "style": "gravel", "label": "GRAVEL", "short": "grv", "allow_dem": True},
+    "gravel_lite": {"offset": 4, "style": "gravel", "label": "GRAVEL Lite", "short": "grvl", "allow_dem": False},
+}
+
+
+def resolve_variants(variant_arg: str) -> list[str]:
+    raw = variant_arg.strip().lower()
+    if raw == "both":
+        return ["mtb", "road"]
+    if raw == "all":
+        return list(VARIANT_SPECS.keys())
+    selected: list[str] = []
+    for item in raw.split(","):
+        v = item.strip()
+        if not v:
+            continue
+        if v not in VARIANT_SPECS:
+            raise ValueError(
+                f"Unknown variant '{v}'. Available: {', '.join(VARIANT_SPECS.keys())}, both, all"
+            )
+        if v not in selected:
+            selected.append(v)
+    if not selected:
+        raise ValueError("No map variants specified")
+    return selected
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> None:
@@ -54,28 +84,44 @@ def prepare_osm_and_poly(
     refresh: bool,
     work_region: Path,
 ) -> tuple[Path, Path]:
-    """Download OSM PBFs, build buffered polygon, clip neighbors, and merge if buffered."""
+    """Download OSM PBFs, build buffered/unioned polygon, clip neighbors, and merge if needed."""
     osm_dir = DATA_DIR / "osm"
     osm_dir.mkdir(parents=True, exist_ok=True)
     work_region.mkdir(parents=True, exist_ok=True)
 
-    main_geo = region_cfg["geofabrik"]
-    main_poly_cache = osm_dir / f"{slugify_pbf(main_geo)}.poly"
-    main_pbf_cache = osm_dir / f"{slugify_pbf(main_geo)}-latest.osm.pbf"
+    sources = region_cfg.get("geofabrik_sources") or [region_cfg["geofabrik"]]
+    source_polys: list[Path] = []
+    source_pbfs: list[Path] = []
+    for src_geo in sources:
+        poly_cache = osm_dir / f"{slugify_pbf(src_geo)}.poly"
+        pbf_cache = osm_dir / f"{slugify_pbf(src_geo)}-latest.osm.pbf"
+        download_file(f"{GEOFABRIK_BASE}/{src_geo}.poly", poly_cache, refresh=refresh)
+        download_file(f"{GEOFABRIK_BASE}/{src_geo}-latest.osm.pbf", pbf_cache, refresh=refresh)
+        source_polys.append(poly_cache)
+        source_pbfs.append(pbf_cache)
 
-    download_file(f"{GEOFABRIK_BASE}/{main_geo}.poly", main_poly_cache, refresh=refresh)
-    download_file(f"{GEOFABRIK_BASE}/{main_geo}-latest.osm.pbf", main_pbf_cache, refresh=refresh)
-
-    base_geom = parse_poly(main_poly_cache)
     buffered_poly_path = work_region / "buffered.poly"
+    neighbors = region_cfg.get("neighbors") or []
 
-    if buffer_km > 0 and region_cfg.get("neighbors"):
+    if len(sources) == 1 and not (buffer_km > 0 and neighbors):
+        if buffer_km > 0:
+            print(f"[geo] Note: region '{region_key}' has no configured neighbors; using exact country polygon.")
+        shutil.copy2(source_polys[0], buffered_poly_path)
+        return source_pbfs[0], buffered_poly_path
+
+    base_geom = union_polygons([parse_poly(p) for p in source_polys])
+    if buffer_km > 0 and neighbors:
         print(f"[geo] Buffering {region_key} polygon by {buffer_km} km...")
-        buffered_geom = buffer_polygon_km(base_geom, buffer_km)
-        write_poly(buffered_geom, buffered_poly_path, name=f"{region_key}_buf{buffer_km}")
+        target_geom = buffer_polygon_km(base_geom, buffer_km)
+        poly_name = f"{region_key}_buf{buffer_km}"
+    else:
+        target_geom = base_geom
+        poly_name = region_key
+    write_poly(target_geom, buffered_poly_path, name=poly_name)
 
-        merge_inputs = [str(main_pbf_cache)]
-        for idx, neighbor_geo in enumerate(region_cfg["neighbors"], start=1):
+    merge_inputs = [str(p) for p in source_pbfs]
+    if buffer_km > 0 and neighbors:
+        for idx, neighbor_geo in enumerate(neighbors, start=1):
             n_pbf = osm_dir / f"{slugify_pbf(neighbor_geo)}-latest.osm.pbf"
             download_file(f"{GEOFABRIK_BASE}/{neighbor_geo}-latest.osm.pbf", n_pbf, refresh=refresh)
 
@@ -90,19 +136,12 @@ def prepare_osm_and_poly(
             ])
             merge_inputs.append(str(clipped))
 
-        merged_osm = work_region / "osm_merged.osm.pbf"
-        run(["osmium", "merge", "--overwrite", "-o", str(merged_osm), *merge_inputs])
+    merged_osm = work_region / "osm_merged.osm.pbf"
+    run(["osmium", "merge", "--overwrite", "-o", str(merged_osm), *merge_inputs])
 
-        # Free intermediate neighbor clips right away
-        for p in work_region.glob("neighbor_*.osm.pbf"):
-            p.unlink()
-        return merged_osm, buffered_poly_path
-
-    if buffer_km > 0 and not region_cfg.get("neighbors"):
-        print(f"[geo] Note: region '{region_key}' has no configured neighbors; using exact country polygon.")
-
-    shutil.copy2(main_poly_cache, buffered_poly_path)
-    return main_pbf_cache, buffered_poly_path
+    for p in work_region.glob("neighbor_*.osm.pbf"):
+        p.unlink()
+    return merged_osm, buffered_poly_path
 
 
 def prepare_contours(
@@ -181,10 +220,16 @@ def build_variant(
     work_region: Path,
 ) -> None:
     """Split PBF, generate TYP, compile Garmin IMG (+ optional BaseCamp .gmap) for one variant."""
-    variant_upper = variant.upper()
-    variant_offset = 1 if variant == "mtb" else 2
+    spec = VARIANT_SPECS[variant]
+    variant_upper = spec["label"]
+    variant_offset = int(spec["offset"])
+    style_name = str(spec["style"])
+    effective_has_dem = has_dem and bool(spec["allow_dem"])
     family_id = int(region_cfg["family_id_base"]) + variant_offset
     map_id = int(region_cfg["map_id_base"]) + variant_offset * 10000 + 1
+    overview_name = f"{region_key}_{spec['short']}"
+    if len(overview_name) > 8:
+        overview_name = f"{region_key[:3]}_{spec['short']}"[:8]
 
     split_dir = work_region / f"split_{variant}"
     out_dir = work_region / f"mkgmap_{variant}"
@@ -215,14 +260,14 @@ def build_variant(
         "java", f"-Xmx{java_xmx}",
         "-jar", "/opt/mkgmap/mkgmap.jar",
         f"--max-jobs={jobs}",
-        f"--style-file={STYLES_DIR / variant}",
+        f"--style-file={STYLES_DIR / style_name}",
         f"--family-id={family_id}",
         "--product-id=1",
         f"--family-name={display_name}",
         f"--series-name={display_name}",
         f"--area-name={region_cfg['name']}",
         f"--description={region_cfg['name']} CykloPRO {variant_upper}",
-        f"--overview-mapname={region_key}_{variant}",
+        f"--overview-mapname={overview_name}",
         f"--overview-mapnumber={int(region_cfg['map_id_base']) + variant_offset * 10000}",
         charset_flag,
         "--route",
@@ -244,7 +289,7 @@ def build_variant(
     if basecamp:
         mkgmap_cmd.append("--gmapi")
 
-    if has_dem:
+    if effective_has_dem:
         mkgmap_cmd.extend([
             f"--dem={DATA_DIR / 'hgt'}",
             "--dem-dists=9942,9942,9942,13248,44176",
@@ -339,7 +384,7 @@ def build_region(args: argparse.Namespace, region_key: str, region_cfg: dict) ->
             bounds_zip = DATA_DIR / "common" / "bounds-latest.zip"
             download_file(THKUKUK_BOUNDS_URL, bounds_zip, refresh=args.refresh, max_age_hours=168.0)
 
-        variants = ["mtb", "road"] if args.variant == "both" else [args.variant]
+        variants = resolve_variants(args.variant)
         for variant in variants:
             build_variant(
                 region_key=region_key,
@@ -373,9 +418,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--variant",
-        choices=["mtb", "road", "both"],
         default="both",
-        help="Map variant to build. Default: both",
+        help="Map variant(s): mtb, road, gravel, gravel_lite, both (mtb+road), all, or comma-separated list. Default: both",
     )
     parser.add_argument(
         "--buffer-km",
@@ -478,6 +522,12 @@ def main() -> int:
         if target not in regions:
             print(f"Unknown region '{target}'. Available: {', '.join(regions.keys())}", file=sys.stderr)
             return 2
+
+    try:
+        resolve_variants(args.variant)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
 
     failures: list[str] = []
     for target in targets:

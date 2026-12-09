@@ -237,6 +237,59 @@ POI_DEFS = [
     },
 ]
 
+GRAVEL_POI_DEFS = [
+    {
+        "type": "0x2f13",
+        "label": "Cykloservis / Pumpicka",
+        "colors": {"b": "#0f766e", "f": "#ffffff"},
+        "grid": [
+            "..wwwwwwwwwwwwww..",
+            ".wkkkkkkkkkkkkkkw.",
+            "wkbbbbbbbbbbbbbbkw",
+            "wkbbbbbbffffbbbbkw",
+            "wkbbbbbffbbffbbbkw",
+            "wkbbbbbffffffbbbkw",
+            "wkbbbbbbffffbbbbkw",
+            "wkbbbbbbffbbbbbbkw",
+            "wkbbbbbbffbbbbbbkw",
+            "wkbbbbbbffbbbbbbkw",
+            "wkbbbbbbffbbbbbbkw",
+            "wkbbbbbbffbbbbbbkw",
+            "wkbbbbbffffbbbbbkw",
+            "wkbbbbbffffbbbbbkw",
+            "wkbbbbbbbbbbbbbbkw",
+            "wkbbbbbbbbbbbbbbkw",
+            ".wkkkkkkkkkkkkkkw.",
+            "..wwwwwwwwwwwwww..",
+        ],
+    },
+    {
+        "type": "0x2f08",
+        "label": "Vlakova zastavka",
+        "colors": {"b": "#334155", "f": "#ffffff"},
+        "grid": [
+            "..wwwwwwwwwwwwww..",
+            ".wkkkkkkkkkkkkkkw.",
+            "wkbbbbbbbbbbbbbbkw",
+            "wkbbbbffffffbbbbkw",
+            "wkbbbffffffffbbbkw",
+            "wkbbbffffffffbbbkw",
+            "wkbbbfffbbfffbbbkw",
+            "wkbbbffffffffbbbkw",
+            "wkbbbffffffffbbbkw",
+            "wkbbbffffffffbbbkw",
+            "wkbbbfbbbbbbbfbbkw",
+            "wkbbbffffffffbbbkw",
+            "wkbbbbffbbffbbbbkw",
+            "wkbbbbfbbbbbfbbbkw",
+            "wkbbbbbbbbbbbbbbkw",
+            "wkbbbbbbbbbbbbbbkw",
+            ".wkkkkkkkkkkkkkkw.",
+            "..wwwwwwwwwwwwww..",
+        ],
+    },
+]
+
 
 def _render_poi_block(poi: dict) -> str:
     grid = poi["grid"]
@@ -268,35 +321,29 @@ def _render_poi_block(poi: dict) -> str:
     return "\n".join(lines)
 
 
-def _offset_route_line(type_code: str, label: str, border: str, fill: str, side: str) -> str:
+def _offset_route_line(
+    type_code: str,
+    label: str,
+    border: str,
+    fill: str,
+    side: str,
+    phase: int | None = None,
+    dash_len: int = 8,
+) -> str:
     """Create a 32x10 offset line bitmap so routes sit alongside roads without hiding them."""
+    if phase is None:
+        border_row = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        fill_row = "ffffffffffffffffffffffffffffffff"
+    else:
+        border_row = "".join("b" if (i - phase) % 32 < dash_len else " " for i in range(32))
+        fill_row = "".join("f" if (i - phase) % 32 < dash_len else " " for i in range(32))
+    empty_row = "                                "
+
     # side == 'top': 4px route + 6px transparent; side == 'bottom': 6px transparent + 4px route
     if side == "top":
-        rows = [
-            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-            "ffffffffffffffffffffffffffffffff",
-            "ffffffffffffffffffffffffffffffff",
-            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-            "                                ",
-            "                                ",
-            "                                ",
-            "                                ",
-            "                                ",
-            "                                ",
-        ]
+        rows = [border_row, fill_row, fill_row, border_row, *([empty_row] * 6)]
     else:
-        rows = [
-            "                                ",
-            "                                ",
-            "                                ",
-            "                                ",
-            "                                ",
-            "                                ",
-            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-            "ffffffffffffffffffffffffffffffff",
-            "ffffffffffffffffffffffffffffffff",
-            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-        ]
+        rows = [*([empty_row] * 6), border_row, fill_row, fill_row, border_row]
 
     return "\n".join([
         "[_line]",
@@ -314,8 +361,27 @@ def _offset_route_line(type_code: str, label: str, border: str, fill: str, side:
     ])
 
 
+def _patterned_line(type_code: str, label: str, color: str, rows: list[str]) -> str:
+    height = len(rows)
+    width = len(rows[0])
+    return "\n".join([
+        "[_line]",
+        f"Type={type_code}",
+        "UseOrientation=Y",
+        "ExtendedLabels=Y",
+        "FontStyle=NoLabel",
+        f"String1=0x04,{label}",
+        f'Xpm="{width} {height} 2 1"',
+        '"  c none"',
+        f'"# c {color}"',
+        *[f'"{r}"' for r in rows],
+        "[end]",
+    ])
+
+
 def build_typ_text(variant: str, family_id: int, product_id: int = 1, code_page: int = 1252) -> str:
     is_mtb = variant == "mtb"
+    is_gravel = variant in ("gravel", "gravel_lite")
     sections: list[str] = []
 
     sections.append(
@@ -366,11 +432,12 @@ def build_typ_text(variant: str, family_id: int, product_id: int = 1, code_page:
         )
 
     # Solid bordered roads
+    minor_font = "NoLabel" if is_gravel else "SmallFont"
     bordered_lines = [
         ("0x01", "Dalnice", 5, 2, "#98d371", "#71a558", "SmallFont"),
         ("0x02", "Silnice I. tridy", 6, 2, "#feca76", "#e8ad54", "SmallFont"),
         ("0x03", "Silnice II. a III. tridy", 6, 2, "#ffffff", "#999999", "SmallFont"),
-        ("0x06", "Ostatni zpevnene cesty", 5, 1, "#ffffff", "#999999", "SmallFont"),
+        ("0x06", "Ostatni zpevnene cesty", 5, 1, "#ffffff", "#999999", minor_font),
         ("0x0d", "Zpevnena pesina", 2, 1, "#ffffff", "#999999", "NoLabel"),
     ]
     for ltype, llabel, lw, bw, fill, border, font in bordered_lines:
@@ -391,8 +458,10 @@ def build_typ_text(variant: str, family_id: int, product_id: int = 1, code_page:
         )
 
     # Solid single-color lines
+    track_g2_color = "#7a4b20" if is_gravel else "#444444"
+    track_g2_label = "Zpevnena sotolina (G2)" if is_gravel else "Nezpevnena cesta"
     solid_lines = [
-        ("0x0a", "Nezpevnena cesta", 3, "#444444", "NoLabel"),
+        ("0x0a", track_g2_label, 3, track_g2_color, "NoLabel"),
         ("0x18", "Vodni tok", 1, "#55a4e0", "NoLabel"),
         ("0x20", "Vrstevnice", 1, "#999999", "NoLabel"),
         ("0x21", "Vrstevnice 100m", 1, "#888888", "SmallFont"),
@@ -413,8 +482,65 @@ def build_typ_text(variant: str, family_id: int, product_id: int = 1, code_page:
             ])
         )
 
-    # Footpath (MTB vs ROAD)
-    if is_mtb:
+    # Gravel track grades 3..5, steps, and ferries
+    if is_gravel:
+        sections.append(
+            _patterned_line(
+                "0x07",
+                "Sterk / Sut (G3)",
+                "#7a4b20",
+                [
+                    "######  ######  ######  ######  ",
+                    "######  ######  ######  ######  ",
+                    "######  ######  ######  ######  ",
+                ],
+            )
+        )
+        sections.append(
+            _patterned_line(
+                "0x0b",
+                "Polnacka / Hlina (G4)",
+                "#8c5a2b",
+                [
+                    "####    ####    ####    ####    ",
+                    "####    ####    ####    ####    ",
+                ],
+            )
+        )
+        sections.append(
+            _patterned_line(
+                "0x0f",
+                "Blato / Mekka cesta (G5)",
+                "#8c5a2b",
+                ["##      ##      ##      ##      "],
+            )
+        )
+        sections.append(
+            _patterned_line(
+                "0x13",
+                "Schody",
+                "#444444",
+                [
+                    "##  ##  ##  ##  ##  ##  ##  ##  ",
+                    "##  ##  ##  ##  ##  ##  ##  ##  ",
+                    "##  ##  ##  ##  ##  ##  ##  ##  ",
+                ],
+            )
+        )
+        sections.append(
+            _patterned_line(
+                "0x1b",
+                "Privoz",
+                "#0077b6",
+                [
+                    "#####   #####   #####   #####   ",
+                    "#####   #####   #####   #####   ",
+                ],
+            )
+        )
+
+    # Footpath (MTB/GRAVEL vs ROAD)
+    if is_mtb or is_gravel:
         sections.append(
             "\n".join([
                 "[_line]",
@@ -503,21 +629,29 @@ def build_typ_text(variant: str, family_id: int, product_id: int = 1, code_page:
         ])
     )
 
-    # Marked cycle route overlay (magenta, bottom offset) - both MTB and ROAD
+    # Marked cycle route overlay (magenta, bottom offset) - all variants
     sections.append(_offset_route_line("0x10f05", "Cyklotrasa", "#a5338b", "#ec49c7", side="bottom"))
 
-    # Marked hiking trails (top offset) - rendered in MTB
+    # Marked hiking trails (top offset) - solid in MTB, phased non-overlapping in GRAVEL
     if is_mtb:
         sections.append(_offset_route_line("0x10f01", "Cervena turisticka", "#8c0000", "#c90000", side="top"))
         sections.append(_offset_route_line("0x10f02", "Zluta turisticka", "#b27d00", "#ffb400", side="top"))
         sections.append(_offset_route_line("0x10f03", "Modra turisticka", "#011487", "#021dc1", side="top"))
         sections.append(_offset_route_line("0x10f04", "Zelena turisticka", "#276816", "#399520", side="top"))
+    elif is_gravel:
+        sections.append(_offset_route_line("0x10f01", "Cervena turisticka", "#8c0000", "#c90000", side="top", phase=0))
+        sections.append(_offset_route_line("0x10f02", "Zluta turisticka", "#b27d00", "#ffb400", side="top", phase=8))
+        sections.append(_offset_route_line("0x10f03", "Modra turisticka", "#011487", "#021dc1", side="top", phase=16))
+        sections.append(_offset_route_line("0x10f04", "Zelena turisticka", "#276816", "#399520", side="top", phase=24))
 
     # POI icons
     for poi in POI_DEFS:
         sections.append(_render_poi_block(poi))
+    if is_gravel:
+        for poi in GRAVEL_POI_DEFS:
+            sections.append(_render_poi_block(poi))
 
-    # Minimal clean peak & settlement points
+    # Minimal clean peak & saddle points
     sections.append(
         "\n".join([
             "[_point]",
@@ -536,6 +670,25 @@ def build_typ_text(variant: str, family_id: int, product_id: int = 1, code_page:
             "[end]",
         ])
     )
+    if is_gravel:
+        sections.append(
+            "\n".join([
+                "[_point]",
+                "Type=0x6611",
+                "String1=0x04,Sedlo",
+                'DayXpm="7 7 2 1"',
+                '"  c none"',
+                '"k c #5b3a1d"',
+                '"       "',
+                '"k     k"',
+                '"kk   kk"',
+                '"kkkkkkk"',
+                '" kkkkk "',
+                '"       "',
+                '"       "',
+                "[end]",
+            ])
+        )
 
     return "\n\n".join(sections) + "\n"
 
@@ -549,7 +702,7 @@ def write_typ_file(out_path: Path, variant: str, family_id: int, product_id: int
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate CykloPRO TYP text file")
-    parser.add_argument("--variant", choices=["mtb", "road"], required=True)
+    parser.add_argument("--variant", choices=["mtb", "road", "gravel", "gravel_lite"], required=True)
     parser.add_argument("--family-id", type=int, required=True)
     parser.add_argument("--product-id", type=int, default=1)
     parser.add_argument("--out", type=Path, required=True)

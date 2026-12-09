@@ -100,5 +100,47 @@
     "family_id_base": 6390,
     "map_id_base": 63900000,
     "coastal": true
+  },
+  "czsk": {
+    "name": "Cesko + Slovensko",
+    "display_name": "CZSK CykloPRO",
+    "geofabrik": "europe/czech-republic",
+    "geofabrik_sources": [
+      "europe/czech-republic",
+      "europe/slovakia"
+    ],
+    "neighbors": [
+      "europe/poland",
+      "europe/austria",
+      "europe/germany/bayern",
+      "europe/germany/sachsen",
+      "europe/hungary",
+      "europe/ukraine"
+    ],
+    "default_buffer_km": 50,
+    "family_id_base": 6400,
+    "map_id_base": 64000000,
+    "coastal": false
+  },
+  "ce": {
+    "name": "Stredni Evropa",
+    "display_name": "CE CykloPRO",
+    "geofabrik": "europe/czech-republic",
+    "geofabrik_sources": [
+      "europe/czech-republic",
+      "europe/slovakia",
+      "europe/austria",
+      "europe/slovenia",
+      "europe/hungary",
+      "europe/germany/bayern",
+      "europe/germany/sachsen",
+      "europe/italy/nord-est",
+      "europe/croatia"
+    ],
+    "neighbors": [],
+    "default_buffer_km": 0,
+    "family_id_base": 6410,
+    "map_id_base": 64100000,
+    "coastal": true
   }
 }

@@ -58,10 +58,18 @@ def collect_regions(
             continue
         mtb_img = _file_info(output_dir / f"{key}_mtb.img")
         road_img = _file_info(output_dir / f"{key}_road.img")
+        gravel_img = _file_info(output_dir / f"{key}_gravel.img")
+        gravel_lite_img = _file_info(output_dir / f"{key}_gravel_lite.img")
         mtb_bc = _file_info(output_dir / f"{key}_mtb_basecamp.zip")
         road_bc = _file_info(output_dir / f"{key}_road_basecamp.zip")
+        gravel_bc = _file_info(output_dir / f"{key}_gravel_basecamp.zip")
+        gravel_lite_bc = _file_info(output_dir / f"{key}_gravel_lite_basecamp.zip")
 
-        mtimes = [f["mtime"] for f in (mtb_img, road_img, mtb_bc, road_bc) if f]
+        mtimes = [
+            f["mtime"]
+            for f in (mtb_img, road_img, gravel_img, gravel_lite_img, mtb_bc, road_bc, gravel_bc, gravel_lite_bc)
+            if f
+        ]
         if not mtimes:
             continue
 
@@ -72,10 +80,15 @@ def collect_regions(
             "name": cfg["name"],
             "display_name": cfg["display_name"],
             "buffer_km": cfg.get("default_buffer_km", 0),
+            "multi_source": len(cfg.get("geofabrik_sources") or []) > 1,
             "mtb_img": mtb_img,
             "road_img": road_img,
+            "gravel_img": gravel_img,
+            "gravel_lite_img": gravel_lite_img,
             "mtb_bc": mtb_bc,
             "road_bc": road_bc,
+            "gravel_bc": gravel_bc,
+            "gravel_lite_bc": gravel_lite_bc,
             "updated": latest_str,
         })
     return items
@@ -85,6 +98,8 @@ def _render_region_card(reg: dict) -> str:
     badges = []
     if reg["buffer_km"] > 0:
         badges.append(f'<span class="badge badge-accent">+{reg["buffer_km"]} km přesah</span>')
+    if reg.get("multi_source"):
+        badges.append('<span class="badge badge-accent">Více zemí</span>')
     badges.append('<span class="badge">DEM + vrstevnice</span>')
     badges.append('<span class="badge">Odbočky + povrch</span>')
 
@@ -106,8 +121,12 @@ def _render_region_card(reg: dict) -> str:
         for b in (
             btn(reg["mtb_img"], "MTB (.img)", "btn-mtb"),
             btn(reg["road_img"], "ROAD (.img)", "btn-road"),
+            btn(reg["gravel_img"], "GRAVEL (.img)", "btn-gravel"),
+            btn(reg["gravel_lite_img"], "GRAVEL Lite (.img)", "btn-lite"),
             btn(reg["mtb_bc"], "BaseCamp MTB (.zip)", "btn-sec"),
             btn(reg["road_bc"], "BaseCamp ROAD (.zip)", "btn-sec"),
+            btn(reg["gravel_bc"], "BaseCamp GRAVEL (.zip)", "btn-sec"),
+            btn(reg["gravel_lite_bc"], "BaseCamp GRAVEL Lite (.zip)", "btn-sec"),
         )
         if b is not None
     )
@@ -344,6 +363,16 @@ def build_html(
       border-color: rgba(236, 73, 199, 0.45);
       color: #fbd0f1;
     }}
+    .btn-gravel {{
+      background: rgba(224, 159, 62, 0.15);
+      border-color: rgba(224, 159, 62, 0.5);
+      color: #fde1b4;
+    }}
+    .btn-lite {{
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }}
     .btn-sec {{
       background: var(--surface-2);
       color: var(--text);
@@ -427,6 +456,11 @@ def build_html(
     .l-primary::after {{ height: 6px; background: #feca76; border-top: 1px solid #e8ad54; border-bottom: 1px solid #e8ad54; }}
     .l-sec::after {{ height: 6px; background: #ffffff; border-top: 1px solid #999999; border-bottom: 1px solid #999999; }}
     .l-track::after {{ height: 3px; background: #444444; }}
+    .l-track-g2::after {{ height: 3px; background: #7a4b20; }}
+    .l-track-g3::after {{ height: 3px; border-top: 3px dashed #7a4b20; }}
+    .l-track-g4::after {{ height: 2px; border-top: 2px dashed #8c5a2b; }}
+    .l-track-g5::after {{ height: 1px; border-top: 2px dotted #8c5a2b; }}
+    .l-ferry::after {{ height: 2px; border-top: 2px dashed #0077b6; }}
     .l-path::after {{ height: 2px; border-top: 3px dashed #333333; }}
     .l-contour::after {{ height: 1px; background: #999999; }}
     .l-water::after {{ height: 2px; background: #55a4e0; }}
@@ -487,11 +521,13 @@ def build_html(
       </div>
 
       <div class="panel">
-        <h2>Rozdíl mezi MTB a ROAD &amp; BaseCamp</h2>
+        <h2>Varianty map &amp; BaseCamp</h2>
         <ul>
-          <li><strong>MTB</strong>: obsahuje červené/modré/zelené/žluté turistické trasy (včetně hlášení odboček), cyklotrasy, pole, elektrické vedení a výrazné pěšiny.</li>
-          <li><strong>ROAD</strong>: čistší varianta pro silnici a lehký gravel – zobrazuje cyklotrasy a zpevněné cesty, vynechává turistické značky, pole a dráty.</li>
-          <li><strong>BaseCamp</strong>: rozbalte <code>_basecamp.zip</code> do <code>C:\\ProgramData\\Garmin\\Maps</code> (Windows) nebo <code>~/Library/Application Support/Garmin/Maps</code> (macOS). MTB i ROAD lze mít nainstalované zároveň.</li>
+          <li><strong>MTB</strong>: klasická terénní verze – červené/modré/zelené/žluté turistické trasy, cyklotrasy, pole, elektrické vedení a výrazné pěšiny.</li>
+          <li><strong>ROAD</strong>: čistší varianta pro silnici a lehký gravel – cyklotrasy a zpevněné cesty, vynechává turistické značky, pole a dráty.</li>
+          <li><strong>GRAVEL</strong>: vylepšená mapa s 5 stupni lesních/polních cest (<code>grade1–5</code>), fázovaným souběhem turistických značek, přívozy, sedly, cykloservisy, vlakovými zastávkami a čistším displejem.</li>
+          <li><strong>GRAVEL Lite</strong>: totožný styl jako GRAVEL, ale bez DEM stínování terénu – menší soubor a maximální rychlost vykreslování na Edge.</li>
+          <li><strong>BaseCamp</strong>: rozbalte <code>_basecamp.zip</code> do <code>C:\\ProgramData\\Garmin\\Maps</code> (Windows) nebo <code>~/Library/Application Support/Garmin/Maps</code> (macOS). Všechny varianty lze mít nainstalované zároveň.</li>
         </ul>
       </div>
     </section>
@@ -499,18 +535,23 @@ def build_html(
     <section class="panel">
       <h2>Legenda mapy</h2>
       <div class="legend-grid">
-        <div class="leg-item"><span class="swatch swatch-line l-cycle"></span><span>Cyklotrasa (MTB i ROAD)</span></div>
-        <div class="leg-item"><span class="swatch swatch-line l-red"></span><span>Červená turistická (MTB)</span></div>
-        <div class="leg-item"><span class="swatch swatch-line l-blue"></span><span>Modrá turistická (MTB)</span></div>
-        <div class="leg-item"><span class="swatch swatch-line l-green"></span><span>Zelená turistická (MTB)</span></div>
-        <div class="leg-item"><span class="swatch swatch-line l-yellow"></span><span>Žlutá turistická (MTB)</span></div>
+        <div class="leg-item"><span class="swatch swatch-line l-cycle"></span><span>Cyklotrasa (všechny varianty)</span></div>
+        <div class="leg-item"><span class="swatch swatch-line l-red"></span><span>Červená turistická (MTB / GRAVEL)</span></div>
+        <div class="leg-item"><span class="swatch swatch-line l-blue"></span><span>Modrá turistická (MTB / GRAVEL)</span></div>
+        <div class="leg-item"><span class="swatch swatch-line l-green"></span><span>Zelená turistická (MTB / GRAVEL)</span></div>
+        <div class="leg-item"><span class="swatch swatch-line l-yellow"></span><span>Žlutá turistická (MTB / GRAVEL)</span></div>
         <div class="leg-item"><span class="swatch swatch-line l-primary"></span><span>Silnice I. třídy</span></div>
         <div class="leg-item"><span class="swatch swatch-line l-sec"></span><span>Silnice II./III. &amp; zpevněné</span></div>
-        <div class="leg-item"><span class="swatch swatch-line l-track"></span><span>Nezpevněná cesta</span></div>
+        <div class="leg-item"><span class="swatch swatch-line l-track"></span><span>Nezpevněná cesta (MTB / ROAD)</span></div>
+        <div class="leg-item"><span class="swatch swatch-line l-track-g2"></span><span>Štěrk G2 – pevná (GRAVEL)</span></div>
+        <div class="leg-item"><span class="swatch swatch-line l-track-g3"></span><span>Suť G3 – hrubší (GRAVEL)</span></div>
+        <div class="leg-item"><span class="swatch swatch-line l-track-g4"></span><span>Polňačka G4 – hlína (GRAVEL)</span></div>
+        <div class="leg-item"><span class="swatch swatch-line l-track-g5"></span><span>Bláto / měkká G5 (GRAVEL)</span></div>
+        <div class="leg-item"><span class="swatch swatch-line l-ferry"></span><span>Přívoz (GRAVEL)</span></div>
         <div class="leg-item"><span class="swatch swatch-line l-path"></span><span>Pěšina</span></div>
         <div class="leg-item"><span class="swatch swatch-line l-contour"></span><span>Vrstevnice</span></div>
         <div class="leg-item"><span class="swatch p-forest"></span><span>Les</span></div>
-        <div class="leg-item"><span class="swatch p-field"></span><span>Pole (jen MTB)</span></div>
+        <div class="leg-item"><span class="swatch p-field"></span><span>Pole (MTB / GRAVEL)</span></div>
         <div class="leg-item"><span class="swatch p-water"></span><span>Vodní plocha / tok</span></div>
         <div class="leg-item"><span class="swatch p-build"></span><span>Zástavba a budovy</span></div>
       </div>

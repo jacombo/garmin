@@ -123,6 +123,16 @@ def write_poly(geom: Polygon | MultiPolygon, poly_path: Path, name: str = "regio
     return poly_path
 
 
+def union_polygons(geoms: Iterable[Polygon | MultiPolygon]) -> Polygon | MultiPolygon:
+    """Combine multiple Shapely polygons/multipolygons into one geometry."""
+    items = list(geoms)
+    if not items:
+        raise ValueError("Cannot union empty geometry sequence")
+    if len(items) == 1:
+        return items[0]
+    return unary_union(items)
+
+
 def buffer_polygon_km(geom: Polygon | MultiPolygon, buffer_km: float) -> Polygon | MultiPolygon:
     """Buffer a WGS84 geometry by buffer_km using a local equal-area LAEA projection."""
     if buffer_km <= 0:

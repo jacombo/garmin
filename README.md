@@ -4,15 +4,17 @@ Kontejnerizovaný generátor minimalistických cyklistických map pro Garmin Edg
 
 ## Co mapy umí (všechny PRO funkce)
 
-- **Dvě varianty (`MTB` a `ROAD`)** s oddělenými Family ID a Tile ID – v BaseCampu i na zařízení je lze mít nainstalované současně:
+- **Čtyři varianty (`MTB`, `ROAD`, `GRAVEL`, `GRAVEL Lite`)** s oddělenými Family ID a Tile ID – v BaseCampu i na zařízení je lze mít nainstalované současně:
   - **MTB**: cyklotrasy, červená/modrá/zelená/žlutá turistická značka (KČT + `osmc:symbol`), vrstevnice, pole, elektrické vedení, výrazné pěšiny.
   - **ROAD**: minimalistická verze pro silnici a lehký gravel – cyklotrasy, vrstevnice, bez turistických tras, polí a elektrického vedení, tenké pěšiny.
+  - **GRAVEL**: vylepšená mapa s 5 vizuálními úrovněmi lesních/polních cest (`tracktype=grade1..5` + `smoothness`), fázovaným nepřekrývajícím se souběhem turistických tras, přívozy (`route=ferry`), ochranou před těžkým `mtb:scale`/`sac_scale`, bikepackingovými POI (horská sedla, cykloservisy/pumpičky, vlakové zastávky), přehlednějším oddálením a méně rušivými štítky cest.
+  - **GRAVEL Lite**: shodný styl jako `GRAVEL`, ale bez vkládání DEM stínování terénu – menší `.img` soubor a rychlejší vykreslování na Edge.
 - **Rozšířené hlášení odboček**: názvy cest obsahují značení trasy a povrch (`Modra, Pesina`, `Zelena, Sut`, `Polnacka`, `Cyklo 12, Asfalt` atd.).
 - **Prioritizace cyklotras při navigaci**: cyklotrasy a klidné cesty mají vyšší směrovací třídu, silnice I. třídy jsou potlačené a dálnice jsou pro kolo zakázané (v Garminu **nezapínejte** volbu *„Vyhnout se hlavním silnicím“*).
 - **Příhraniční přesah ~50 km**: u Česka (`cz`) a Slovenska (`sk`) se automaticky stáhnou sousední regiony, oříznou na polygon s 50 km bufferem a sloučí.
 - **Výškový model (DEM) + vrstevnice**: výšková data se automaticky stahují z **Copernicus DEM GLO-30** (převod do `.hgt`), nebo můžete do `./data/hgt/` vložit přesné LiDAR `.hgt` soubory od **Sonnyho** (`sonny.4lima.de`) – lokální soubory mají vždy přednost.
 - **Minimalistická paleta a ikony**: vysoký kontrast na displejích Garmin Edge (krémové pozadí `#f8fcc8`, jasně zelené lesy `#48fc10`, barevně oddělené cyklotrasy a turistické značky podél cest, 9 přehledných kategorií POI: voda, obchod, občerstvení, ubytování, přístřešek, WC, lékárna, bankomat, nabíjení elektrokol).
-- **Podporované regiony**: `cz`, `sk`, `de`, `pl`, `at`, `si`, `al`, `it`, `ma` (nebo `all`).
+- **Podporované regiony**: `cz`, `sk`, `de`, `pl`, `at`, `si`, `al`, `it`, `ma`, kombinované **`czsk`** (Česko + Slovensko + 50 km přesah) a **`ce`** (Střední Evropa: CZ, SK, AT, SI, HU, Bavorsko, Sasko, SV Itálie, Chorvatsko) – nebo `all`.
 
 ## Rychlý start (Docker)
 
@@ -49,7 +51,8 @@ JAVA_XMX=8G RUN_ON_START=true docker compose up -d
 Volitelné proměnné prostředí pro `garmin-scheduler`:
 - `SCHEDULE_TIME` (výchozí `01:00`), `TZ` (výchozí `Europe/Prague`)
 - `SCHEDULE_REGIONS` (výchozí `cz`, nebo např. `cz,sk` či `all`)
-- `SCHEDULE_VARIANT` (`both`, `mtb`, `road`, výchozí `both`)
+- `SCHEDULE_VARIANT` (`all`, `both`, `mtb`, `road`, `gravel`, `gravel_lite`, výchozí `all` v `docker-compose.yml`)
+- `SCHEDULE_WITH_BOUNDS` (`true`/`false`, výchozí `true` v `docker-compose.yml` pro vyhledávání adres)
 - `SCHEDULE_BASECAMP` (`true`/`false`, výchozí `true`)
 - `RUN_ON_START` (`true`/`false`, výchozí `false`)
 
@@ -102,7 +105,7 @@ Pokud chcete použít LiDAR `.hgt` soubory z [sonny.4lima.de](https://sonny.4lim
 - [scripts/generate_web.py](scripts/generate_web.py) – generátor statické HTML stránky `./output/index.html` pro sdílení map
 - [scripts/geo_utils.py](scripts/geo_utils.py) – 50km bufferování `.poly` polygonů a stahování/konverze DEM `.hgt`
 - [scripts/generate_typ.py](scripts/generate_typ.py) – generátor TYP souborů (barvy, offsetové linie tras, 18×18 POI ikony)
-- [styles/mtb/](styles/mtb/lines) & [styles/road/](styles/road/lines) – `mkgmap` styly pro MTB a ROAD
+- [styles/mtb/](styles/mtb/lines), [styles/road/](styles/road/lines) & [styles/gravel/](styles/gravel/lines) – `mkgmap` styly pro MTB, ROAD a GRAVEL / GRAVEL Lite
 
 ## Licence dat
 

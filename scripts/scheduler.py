@@ -62,7 +62,7 @@ def next_run_datetime(now: datetime, hour: int, minute: int) -> datetime:
     return target
 
 
-def run_build(regions: str, variant: str, basecamp: bool) -> int:
+def run_build(regions: str, variant: str, basecamp: bool, with_bounds: bool = False) -> int:
     cmd = [
         sys.executable,
         "/app/scripts/entrypoint.py",
@@ -73,6 +73,8 @@ def run_build(regions: str, variant: str, basecamp: bool) -> int:
     ]
     if basecamp:
         cmd.append("--basecamp")
+    if with_bounds:
+        cmd.append("--with-bounds")
 
     started = datetime.now()
     print(f"[scheduler] Starting build at {started.isoformat(timespec='seconds')}: {' '.join(cmd)}")
@@ -101,12 +103,13 @@ def main() -> int:
     regions = os.environ.get("SCHEDULE_REGIONS", "cz")
     variant = os.environ.get("SCHEDULE_VARIANT", "both")
     basecamp = os.environ.get("SCHEDULE_BASECAMP", "true").lower() in ("1", "true", "yes", "on")
+    with_bounds = os.environ.get("SCHEDULE_WITH_BOUNDS", "false").lower() in ("1", "true", "yes", "on")
     run_on_start = os.environ.get("RUN_ON_START", "false").lower() in ("1", "true", "yes", "on")
 
     hour, minute = parse_schedule_time(schedule_time)
     print(
         f"[scheduler] Configured daily run at {hour:02d}:{minute:02d} "
-        f"(regions={regions}, variant={variant}, basecamp={basecamp}, run_on_start={run_on_start})"
+        f"(regions={regions}, variant={variant}, basecamp={basecamp}, with_bounds={with_bounds}, run_on_start={run_on_start})"
     )
 
     write_sharing_page(regions=regions)
@@ -117,7 +120,7 @@ def main() -> int:
 
     try:
         if run_on_start and not STOP_EVENT.is_set():
-            run_build(regions, variant, basecamp)
+            run_build(regions, variant, basecamp, with_bounds=with_bounds)
             write_sharing_page(regions=regions)
 
         while not STOP_EVENT.is_set():
@@ -127,7 +130,7 @@ def main() -> int:
             print(f"[scheduler] Next scheduled build at {target.isoformat(timespec='seconds')} (in {wait_seconds / 3600:.2f}h)")
             if STOP_EVENT.wait(timeout=wait_seconds):
                 break
-            run_build(regions, variant, basecamp)
+            run_build(regions, variant, basecamp, with_bounds=with_bounds)
             write_sharing_page(regions=regions)
     finally:
         if web_server is not None:

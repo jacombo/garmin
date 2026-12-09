@@ -10,9 +10,10 @@ services:
       - JAVA_XMX=${JAVA_XMX:-4G}
       - TZ=${TZ:-Europe/Prague}
       - SCHEDULE_TIME=${SCHEDULE_TIME:-01:00}
-      - SCHEDULE_REGIONS=${SCHEDULE_REGIONS:-cz,sk,at}
-      - SCHEDULE_VARIANT=${SCHEDULE_VARIANT:-both}
+      - SCHEDULE_REGIONS=${SCHEDULE_REGIONS:-cz,sk,at,czsk}
+      - SCHEDULE_VARIANT=${SCHEDULE_VARIANT:-all}
       - SCHEDULE_BASECAMP=${SCHEDULE_BASECAMP:-true}
+      - SCHEDULE_WITH_BOUNDS=${SCHEDULE_WITH_BOUNDS:-true}
       - RUN_ON_START=${RUN_ON_START:-false}
       - WEB_ENABLED=${WEB_ENABLED:-true}
       - WEB_PORT=${WEB_PORT:-6000}
@@ -34,9 +35,9 @@ services:
       - ./data:/data
       - ./output:/output
     # Example manual runs:
-    # docker compose run --rm garmin-maps --region cz --variant both --basecamp
-    # docker compose run --rm garmin-maps --region sk --variant mtb --basecamp
-    command: [ "--region", "cz", "--variant", "both", "--basecamp" ]
+    # docker compose run --rm garmin-maps --region cz --variant all --basecamp --with-bounds
+    # docker compose run --rm garmin-maps --region czsk --variant gravel --basecamp
+    command: [ "--region", "cz", "--variant", "all", "--basecamp" ]
 
 networks:
   nginx_frontend_net:
