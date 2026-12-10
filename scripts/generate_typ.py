@@ -701,7 +701,7 @@ def write_typ_file(out_path: Path, variant: str, family_id: int, product_id: int
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate CykloPRO TYP text file")
+    parser = argparse.ArgumentParser(description="Generate Cyklo TYP text file")
     parser.add_argument("--variant", choices=["mtb", "road", "gravel", "gravel_lite"], required=True)
     parser.add_argument("--family-id", type=int, required=True)
     parser.add_argument("--product-id", type=int, default=1)

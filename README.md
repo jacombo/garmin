@@ -1,4 +1,4 @@
-# Garmin CykloPRO – Docker generátor cyklistických map
+# Garmin Cyklo – Docker generátor cyklistických map
 
 Kontejnerizovaný generátor minimalistických cyklistických map pro Garmin Edge a BaseCamp v duchu map **BezPodpory PRO**, postavený nad OpenStreetMap, `osmium-tool`, `pyhgtmap`, `splitter` a `mkgmap`.
 

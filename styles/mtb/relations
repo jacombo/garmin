@@ -1,4 +1,4 @@
-# CykloPRO MTB - Route relations (cycle routes + Czech/OSMC hiking trails)
+# Cyklo MTB - Route relations (cycle routes + Czech/OSMC hiking trails)
 
 type=route & (route=bicycle | route=mtb) & state!=proposed {
   apply {

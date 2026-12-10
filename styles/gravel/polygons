@@ -1,4 +1,4 @@
-# CykloPRO GRAVEL - Polygons (visible from resolution 14 for clean zoom-out overview)
+# Cyklo GRAVEL - Polygons (visible from resolution 14 for clean zoom-out overview)
 
 # Water areas
 natural=water | waterway=riverbank | waterway=dock | landuse=reservoir | landuse=basin | wetland=bog [0x3c resolution 14]

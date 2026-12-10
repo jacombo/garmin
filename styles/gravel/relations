@@ -1,4 +1,4 @@
-# CykloPRO GRAVEL - Route relations (cycle routes + Czech/OSMC hiking trails + ferries)
+# Cyklo GRAVEL - Route relations (cycle routes + Czech/OSMC hiking trails + ferries)
 
 type=route & (route=bicycle | route=mtb) & state!=proposed {
   apply {

@@ -1,4 +1,4 @@
-# CykloPRO ROAD - Polygons (forest, water, buildings/urban; fields omitted for minimalism)
+# Cyklo ROAD - Polygons (forest, water, buildings/urban; fields omitted for minimalism)
 
 # Water areas
 natural=water | waterway=riverbank | waterway=dock | landuse=reservoir | landuse=basin | wetland=bog [0x3c resolution 16]

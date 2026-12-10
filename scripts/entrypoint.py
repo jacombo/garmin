@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Main Docker build pipeline for CykloPRO (BezPodpory-style) Garmin cycling maps."""
+"""Main Docker build pipeline for Cyklo (BezPodpory-style) Garmin cycling maps."""
 
 from __future__ import annotations
 
@@ -266,7 +266,7 @@ def build_variant(
         f"--family-name={display_name}",
         f"--series-name={display_name}",
         f"--area-name={region_cfg['name']}",
-        f"--description={region_cfg['name']} CykloPRO {variant_upper}",
+        f"--description={region_cfg['name']} Cyklo {variant_upper}",
         f"--overview-mapname={overview_name}",
         f"--overview-mapnumber={int(region_cfg['map_id_base']) + variant_offset * 10000}",
         charset_flag,
@@ -411,7 +411,7 @@ def build_region(args: argparse.Namespace, region_key: str, region_cfg: dict) ->
 def parse_args() -> argparse.Namespace:
     regions = load_regions()
     parser = argparse.ArgumentParser(
-        description="Build BezPodpory-style CykloPRO Garmin cycling maps (MTB & ROAD) with contours, DEM, routes, and surface turn hints."
+        description="Build BezPodpory-style Cyklo Garmin cycling maps (MTB & ROAD) with contours, DEM, routes, and surface turn hints."
     )
     parser.add_argument(
         "--region",

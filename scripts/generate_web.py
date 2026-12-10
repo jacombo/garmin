@@ -170,7 +170,7 @@ def build_html(
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CykloPRO – Mapové podklady pro Garmin Edge</title>
+  <title>Cyklo – Mapové podklady pro Garmin Edge</title>
   <style>
     :root {{
       --bg: #0f1411;

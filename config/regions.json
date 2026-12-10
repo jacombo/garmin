@@ -1,7 +1,7 @@
 {
   "cz": {
     "name": "Cesko",
-    "display_name": "Cesko CykloPRO",
+    "display_name": "Cesko Cyklo",
     "geofabrik": "europe/czech-republic",
     "neighbors": [
       "europe/slovakia",
@@ -17,7 +17,7 @@
   },
   "sk": {
     "name": "Slovensko",
-    "display_name": "Slovensko CykloPRO",
+    "display_name": "Slovensko Cyklo",
     "geofabrik": "europe/slovakia",
     "neighbors": [
       "europe/czech-republic",
@@ -33,7 +33,7 @@
   },
   "de": {
     "name": "Nemecko",
-    "display_name": "Nemecko CykloPRO",
+    "display_name": "Nemecko Cyklo",
     "geofabrik": "europe/germany",
     "neighbors": [],
     "default_buffer_km": 0,
@@ -43,7 +43,7 @@
   },
   "pl": {
     "name": "Polsko",
-    "display_name": "Polsko CykloPRO",
+    "display_name": "Polsko Cyklo",
     "geofabrik": "europe/poland",
     "neighbors": [],
     "default_buffer_km": 0,
@@ -53,7 +53,7 @@
   },
   "at": {
     "name": "Rakousko",
-    "display_name": "Rakousko CykloPRO",
+    "display_name": "Rakousko Cyklo",
     "geofabrik": "europe/austria",
     "neighbors": [],
     "default_buffer_km": 0,
@@ -63,7 +63,7 @@
   },
   "si": {
     "name": "Slovinsko",
-    "display_name": "Slovinsko CykloPRO",
+    "display_name": "Slovinsko Cyklo",
     "geofabrik": "europe/slovenia",
     "neighbors": [],
     "default_buffer_km": 0,
@@ -73,7 +73,7 @@
   },
   "al": {
     "name": "Albanie",
-    "display_name": "Albanie CykloPRO",
+    "display_name": "Albanie Cyklo",
     "geofabrik": "europe/albania",
     "neighbors": [],
     "default_buffer_km": 0,
@@ -83,7 +83,7 @@
   },
   "it": {
     "name": "Italie",
-    "display_name": "Italie CykloPRO",
+    "display_name": "Italie Cyklo",
     "geofabrik": "europe/italy",
     "neighbors": [],
     "default_buffer_km": 0,
@@ -93,7 +93,7 @@
   },
   "ma": {
     "name": "Maroko",
-    "display_name": "Maroko CykloPRO",
+    "display_name": "Maroko Cyklo",
     "geofabrik": "africa/morocco",
     "neighbors": [],
     "default_buffer_km": 0,
@@ -103,7 +103,7 @@
   },
   "czsk": {
     "name": "Cesko + Slovensko",
-    "display_name": "CZSK CykloPRO",
+    "display_name": "CZSK Cyklo",
     "geofabrik": "europe/czech-republic",
     "geofabrik_sources": [
       "europe/czech-republic",
@@ -124,7 +124,7 @@
   },
   "ce": {
     "name": "Stredni Evropa",
-    "display_name": "CE CykloPRO",
+    "display_name": "CE Cyklo",
     "geofabrik": "europe/czech-republic",
     "geofabrik_sources": [
       "europe/czech-republic",

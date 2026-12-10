@@ -69,11 +69,11 @@ class TestResolveAllowedRegions(unittest.TestCase):
 class TestCollectAndRenderHtml(unittest.TestCase):
     def setUp(self) -> None:
         self.regions_cfg = {
-            "cz": {"name": "Cesko", "display_name": "Cesko CykloPRO", "default_buffer_km": 50},
-            "at": {"name": "Rakousko & <Test>", "display_name": "Rakousko CykloPRO", "default_buffer_km": 0},
+            "cz": {"name": "Cesko", "display_name": "Cesko Cyklo", "default_buffer_km": 50},
+            "at": {"name": "Rakousko & <Test>", "display_name": "Rakousko Cyklo", "default_buffer_km": 0},
             "czsk": {
                 "name": "Cesko + Slovensko",
-                "display_name": "CZSK CykloPRO",
+                "display_name": "CZSK Cyklo",
                 "default_buffer_km": 50,
                 "geofabrik_sources": ["europe/czech-republic", "europe/slovakia"],
             },

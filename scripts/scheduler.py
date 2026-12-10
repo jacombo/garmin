@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Daily scheduler daemon for automatic Garmin CykloPRO map builds."""
+"""Daily scheduler daemon for automatic Garmin Cyklo map builds."""
 
 from __future__ import annotations
 

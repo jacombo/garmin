@@ -20,7 +20,7 @@ entrypoint = import_with_geo_stubs("entrypoint")
 
 SAMPLE_REGION_CFG = {
     "name": "Cesko",
-    "display_name": "Cesko CykloPRO",
+    "display_name": "Cesko Cyklo",
     "geofabrik": "europe/czech-republic",
     "neighbors": ["europe/slovakia", "europe/poland"],
     "default_buffer_km": 50,
@@ -31,7 +31,7 @@ SAMPLE_REGION_CFG = {
 
 SAMPLE_MULTI_CFG = {
     "name": "Cesko + Slovensko",
-    "display_name": "CZSK CykloPRO",
+    "display_name": "CZSK Cyklo",
     "geofabrik": "europe/czech-republic",
     "geofabrik_sources": ["europe/czech-republic", "europe/slovakia"],
     "neighbors": ["europe/poland"],
