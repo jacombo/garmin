@@ -15,50 +15,50 @@ power=line | power=minor_line [0x29 resolution 22]
 # ------------------------------------------------------------------
 # Marked route visual overlays (non-routable, continue with_actions)
 # ------------------------------------------------------------------
-highway=* & highway!=motorway & highway!=trunk & highway!=construction & highway!=proposed & bp_cycle=yes [0x10f05 resolution 20 continue with_actions]
-highway=* & highway!=motorway & highway!=trunk & highway!=construction & highway!=proposed & bp_hike_red=yes [0x10f01 resolution 20 continue with_actions]
-highway=* & highway!=motorway & highway!=trunk & highway!=construction & highway!=proposed & bp_hike_blue=yes [0x10f03 resolution 20 continue with_actions]
-highway=* & highway!=motorway & highway!=trunk & highway!=construction & highway!=proposed & bp_hike_green=yes [0x10f04 resolution 20 continue with_actions]
-highway=* & highway!=motorway & highway!=trunk & highway!=construction & highway!=proposed & bp_hike_yellow=yes [0x10f02 resolution 20 continue with_actions]
+highway=* & highway!=motorway & highway!=trunk & highway!=construction & highway!=proposed & cyklo_cycle=yes [0x10f05 resolution 20 continue with_actions]
+highway=* & highway!=motorway & highway!=trunk & highway!=construction & highway!=proposed & cyklo_hike_red=yes [0x10f01 resolution 20 continue with_actions]
+highway=* & highway!=motorway & highway!=trunk & highway!=construction & highway!=proposed & cyklo_hike_blue=yes [0x10f03 resolution 20 continue with_actions]
+highway=* & highway!=motorway & highway!=trunk & highway!=construction & highway!=proposed & cyklo_hike_green=yes [0x10f04 resolution 20 continue with_actions]
+highway=* & highway!=motorway & highway!=trunk & highway!=construction & highway!=proposed & cyklo_hike_yellow=yes [0x10f02 resolution 20 continue with_actions]
 
 # ------------------------------------------------------------------
 # Surface, tracktype & smoothness turn-by-turn hint synthesis
 # ------------------------------------------------------------------
-highway=* & surface=asphalt { set bp_surface='Asfalt'; }
-highway=* & (surface=concrete | surface='concrete:lanes' | surface='concrete:plates') { set bp_surface='Beton'; }
-highway=* & (surface=paving_stones | surface=sett | surface=cobblestone | surface=unhewn_cobblestone) { set bp_surface='Dlazba'; }
-highway=* & surface=paved { set bp_surface='Zpevnena'; }
-highway=* & (surface=compacted | surface=fine_gravel) { set bp_surface='Sterk'; }
-highway=* & (surface=gravel | surface=pebblestone | surface=crushed_stone | surface=rock) { set bp_surface='Sut'; }
-highway=* & (surface=mud | surface=sand) { set bp_surface='Blato'; }
-highway=* & (surface=dirt | surface=earth | surface=ground | surface=grass | surface=unpaved | surface=woodchips) & (highway=track | highway=service | highway=unclassified) { set bp_surface='Polnacka'; }
-highway=* & (surface=dirt | surface=earth | surface=ground | surface=grass | surface=unpaved | surface=woodchips) { set bp_surface='Pesina'; }
+highway=* & surface=asphalt { set cyklo_surface='Asfalt'; }
+highway=* & (surface=concrete | surface='concrete:lanes' | surface='concrete:plates') { set cyklo_surface='Beton'; }
+highway=* & (surface=paving_stones | surface=sett | surface=cobblestone | surface=unhewn_cobblestone) { set cyklo_surface='Dlazba'; }
+highway=* & surface=paved { set cyklo_surface='Zpevnena'; }
+highway=* & (surface=compacted | surface=fine_gravel) { set cyklo_surface='Sterk'; }
+highway=* & (surface=gravel | surface=pebblestone | surface=crushed_stone | surface=rock) { set cyklo_surface='Sut'; }
+highway=* & (surface=mud | surface=sand) { set cyklo_surface='Blato'; }
+highway=* & (surface=dirt | surface=earth | surface=ground | surface=grass | surface=unpaved | surface=woodchips) & (highway=track | highway=service | highway=unclassified) { set cyklo_surface='Polnacka'; }
+highway=* & (surface=dirt | surface=earth | surface=ground | surface=grass | surface=unpaved | surface=woodchips) { set cyklo_surface='Pesina'; }
 
 # Tracktype & highway fallbacks when explicit surface is absent
-highway=track & bp_surface!=* & tracktype=grade1 { set bp_surface='Asfalt'; }
-highway=track & bp_surface!=* & tracktype=grade2 { set bp_surface='Sterk'; }
-highway=track & bp_surface!=* & tracktype=grade3 { set bp_surface='Sut'; }
-highway=track & bp_surface!=* & tracktype=grade5 { set bp_surface='Blato'; }
-highway=track & bp_surface!=* { set bp_surface='Polnacka'; }
-(highway=path | highway=footway | highway=bridleway | highway=steps) & bp_surface!=* { set bp_surface='Pesina'; }
-(highway=motorway | highway=trunk | highway=primary | highway=secondary | highway=tertiary | highway=residential | highway=living_street | highway=unclassified | highway=cycleway | highway=service) & bp_surface!=* { set bp_surface='Asfalt'; }
+highway=track & cyklo_surface!=* & tracktype=grade1 { set cyklo_surface='Asfalt'; }
+highway=track & cyklo_surface!=* & tracktype=grade2 { set cyklo_surface='Sterk'; }
+highway=track & cyklo_surface!=* & tracktype=grade3 { set cyklo_surface='Sut'; }
+highway=track & cyklo_surface!=* & tracktype=grade5 { set cyklo_surface='Blato'; }
+highway=track & cyklo_surface!=* { set cyklo_surface='Polnacka'; }
+(highway=path | highway=footway | highway=bridleway | highway=steps) & cyklo_surface!=* { set cyklo_surface='Pesina'; }
+(highway=motorway | highway=trunk | highway=primary | highway=secondary | highway=tertiary | highway=residential | highway=living_street | highway=unclassified | highway=cycleway | highway=service) & cyklo_surface!=* { set cyklo_surface='Asfalt'; }
 
 # Append mtb:scale / sac_scale difficulty warning when tagged
-highway=* & (mtb:scale=3 | mtb:scale=4 | mtb:scale=5 | mtb:scale=6) { set bp_surface='${bp_surface} S3+'; }
-highway=* & (mtb:scale=1 | mtb:scale=2) { set bp_surface='${bp_surface} S1-2'; }
-highway=* & (sac_scale=demanding_alpine_hiking | sac_scale=alpine_hiking | sac_scale=difficult_alpine_hiking) { set bp_surface='${bp_surface} Alpska'; }
+highway=* & (mtb:scale=3 | mtb:scale=4 | mtb:scale=5 | mtb:scale=6) { set cyklo_surface='${cyklo_surface} S3+'; }
+highway=* & (mtb:scale=1 | mtb:scale=2) { set cyklo_surface='${cyklo_surface} S1-2'; }
+highway=* & (sac_scale=demanding_alpine_hiking | sac_scale=alpine_hiking | sac_scale=difficult_alpine_hiking) { set cyklo_surface='${cyklo_surface} Alpska'; }
 
 # Build route tag prefix for turn instructions
-highway=* & bp_hike_label=* & bp_cycle=yes & bp_cycle_ref=* { set bp_route='${bp_hike_label}, Cyklo ${bp_cycle_ref}'; }
-highway=* & bp_hike_label=* & bp_route!=* { set bp_route='${bp_hike_label}'; }
-highway=* & bp_cycle=yes & bp_cycle_ref=* & bp_route!=* { set bp_route='Cyklo ${bp_cycle_ref}'; }
-highway=* & bp_cycle=yes & bp_route!=* { set bp_route='Cyklotrasa'; }
+highway=* & cyklo_hike_label=* & cyklo_cycle=yes & cyklo_cycle_ref=* { set cyklo_route='${cyklo_hike_label}, Cyklo ${cyklo_cycle_ref}'; }
+highway=* & cyklo_hike_label=* & cyklo_route!=* { set cyklo_route='${cyklo_hike_label}'; }
+highway=* & cyklo_cycle=yes & cyklo_cycle_ref=* & cyklo_route!=* { set cyklo_route='Cyklo ${cyklo_cycle_ref}'; }
+highway=* & cyklo_cycle=yes & cyklo_route!=* { set cyklo_route='Cyklotrasa'; }
 
 # Combine into display/turn name (minor road labels hidden on map via TYP FontStyle=NoLabel, kept for turn prompts)
-highway=* & bp_route=* & name=* { set name='${bp_route}, ${name} (${bp_surface})'; }
-highway=* & bp_route=* & name!=* { set name='${bp_route}, ${bp_surface}'; }
-highway=* & bp_route!=* & name=* & bp_surface=* { set name='${name} (${bp_surface})'; }
-highway=* & bp_route!=* & name!=* & bp_surface=* { set name='${bp_surface}'; }
+highway=* & cyklo_route=* & name=* { set name='${cyklo_route}, ${name} (${cyklo_surface})'; }
+highway=* & cyklo_route=* & name!=* { set name='${cyklo_route}, ${cyklo_surface}'; }
+highway=* & cyklo_route!=* & name=* & cyklo_surface=* { set name='${name} (${cyklo_surface})'; }
+highway=* & cyklo_route!=* & name!=* & cyklo_surface=* { set name='${cyklo_surface}'; }
 
 # ------------------------------------------------------------------
 # Bicycle access & contraflow handling
@@ -74,14 +74,14 @@ highway=* & (bicycle=no | bicycle=private | access=private | access=no) & bicycl
 # ------------------------------------------------------------------
 # Ferries (routable for bicycles unless explicitly forbidden)
 # ------------------------------------------------------------------
-(route=ferry | bp_ferry=yes) & bicycle!=no & bicycle!=private & access!=no & access!=private {
+(route=ferry | cyklo_ferry=yes) & bicycle!=no & bicycle!=private & access!=no & access!=private {
   add mkgmap:ferry=1;
   add mkgmap:car=no;
   add mkgmap:bicycle=yes;
   name '${name}' | 'Privoz';
 } [0x1b road_class=1 road_speed=0 resolution 18]
 
-(route=ferry | bp_ferry=yes) {
+(route=ferry | cyklo_ferry=yes) {
   set mkgmap:bicycle=no;
   set mkgmap:car=no;
   set mkgmap:foot=no;
@@ -106,7 +106,7 @@ highway=primary | highway=primary_link {
 } [0x02 road_class=0 road_speed=1 resolution 14]
 
 # Secondary & tertiary roads (visible from resolution 16 for zoom-out overview)
-(highway=secondary | highway=secondary_link | highway=tertiary | highway=tertiary_link) & bp_cycle=yes {
+(highway=secondary | highway=secondary_link | highway=tertiary | highway=tertiary_link) & cyklo_cycle=yes {
   add mkgmap:car=no;
   add mkgmap:bicycle=yes;
 } [0x03 road_class=3 road_speed=4 resolution 16]
@@ -167,7 +167,7 @@ highway=cycleway {
   add mkgmap:bicycle=yes;
 } [0x0a road_class=2 road_speed=3 resolution 20]
 
-(highway=unclassified | highway=residential | highway=living_street | highway=service) & bp_cycle=yes {
+(highway=unclassified | highway=residential | highway=living_street | highway=service) & cyklo_cycle=yes {
   add mkgmap:car=no;
   add mkgmap:bicycle=yes;
 } [0x06 road_class=3 road_speed=4 resolution 20]
@@ -183,7 +183,7 @@ highway=track & (smoothness=horrible | smoothness=very_horrible | smoothness=imp
   add mkgmap:bicycle=yes;
 } [0x0f road_class=0 road_speed=0 resolution 20]
 
-highway=track & (tracktype=grade1 | surface=asphalt | surface=paved | surface=concrete | surface='concrete:lanes' | surface='concrete:plates' | surface=paving_stones) & bp_cycle=yes {
+highway=track & (tracktype=grade1 | surface=asphalt | surface=paved | surface=concrete | surface='concrete:lanes' | surface='concrete:plates' | surface=paving_stones) & cyklo_cycle=yes {
   add mkgmap:car=no;
   add mkgmap:bicycle=yes;
 } [0x06 road_class=3 road_speed=4 resolution 20]
@@ -198,7 +198,7 @@ highway=track & (tracktype=grade2 | surface=compacted | surface=fine_gravel) & (
   add mkgmap:bicycle=yes;
 } [0x07 road_class=2 road_speed=2 resolution 20]
 
-highway=track & (tracktype=grade2 | surface=compacted | surface=fine_gravel) & bp_cycle=yes {
+highway=track & (tracktype=grade2 | surface=compacted | surface=fine_gravel) & cyklo_cycle=yes {
   add mkgmap:car=no;
   add mkgmap:bicycle=yes;
 } [0x0a road_class=3 road_speed=3 resolution 20]
@@ -218,7 +218,7 @@ highway=track & (tracktype=grade3 | surface=gravel | surface=pebblestone | surfa
   add mkgmap:bicycle=yes;
 } [0x07 road_class=2 road_speed=2 resolution 20]
 
-highway=track & bp_cycle=yes {
+highway=track & cyklo_cycle=yes {
   add mkgmap:car=no;
   add mkgmap:bicycle=yes;
 } [0x0b road_class=2 road_speed=2 resolution 20]
@@ -230,7 +230,7 @@ highway=track {
 
 # Paths & footways (mtb:scale / sac_scale protected)
 (highway=path | highway=footway | highway=pedestrian | highway=bridleway) &
-  (surface=asphalt | surface=paved | surface=concrete | surface=paving_stones | surface=sett) & bp_cycle=yes {
+  (surface=asphalt | surface=paved | surface=concrete | surface=paving_stones | surface=sett) & cyklo_cycle=yes {
   add mkgmap:car=no;
   add mkgmap:bicycle=yes;
 } [0x0d road_class=3 road_speed=3 resolution 22]
@@ -251,7 +251,7 @@ highway=track {
   add mkgmap:bicycle=yes;
 } [0x16 road_class=0 road_speed=0 resolution 22]
 
-(highway=path | highway=footway | highway=bridleway) & (bp_cycle=yes | bicycle=designated | bicycle=yes) {
+(highway=path | highway=footway | highway=bridleway) & (cyklo_cycle=yes | bicycle=designated | bicycle=yes) {
   add mkgmap:car=no;
   add mkgmap:bicycle=yes;
 } [0x16 road_class=1 road_speed=2 resolution 22]

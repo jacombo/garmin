@@ -2,7 +2,7 @@
 
 type=route & (route=bicycle | route=mtb) & state!=proposed {
   apply {
-    set bp_cycle=yes;
-    add bp_cycle_ref='${ref}';
+    set cyklo_cycle=yes;
+    add cyklo_cycle_ref='${ref}';
   }
 }

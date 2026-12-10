@@ -2,14 +2,14 @@
 
 type=route & (route=bicycle | route=mtb) & state!=proposed {
   apply {
-    set bp_cycle=yes;
-    add bp_cycle_ref='${ref}';
+    set cyklo_cycle=yes;
+    add cyklo_cycle_ref='${ref}';
   }
 }
 
 type=route & route=ferry {
   apply {
-    set bp_ferry=yes;
+    set cyklo_ferry=yes;
   }
 }
 
@@ -17,8 +17,8 @@ type=route & route=ferry {
 type=route & (route=hiking | route=foot) & state!=proposed &
   (kct_red=major | kct_red=yes | kct_red=local | kct_red=learning | kct_red=interesting_object | kct_red=peak | kct_red=ruin | osmc:symbol~'red:.*' | colour=red) {
   apply {
-    set bp_hike_red=yes;
-    add bp_hike_label='Cervena';
+    set cyklo_hike_red=yes;
+    add cyklo_hike_label='Cervena';
   }
 }
 
@@ -26,8 +26,8 @@ type=route & (route=hiking | route=foot) & state!=proposed &
 type=route & (route=hiking | route=foot) & state!=proposed &
   (kct_blue=major | kct_blue=yes | kct_blue=local | kct_blue=learning | kct_blue=interesting_object | kct_blue=peak | kct_blue=ruin | osmc:symbol~'blue:.*' | colour=blue) {
   apply {
-    set bp_hike_blue=yes;
-    add bp_hike_label='Modra';
+    set cyklo_hike_blue=yes;
+    add cyklo_hike_label='Modra';
   }
 }
 
@@ -35,8 +35,8 @@ type=route & (route=hiking | route=foot) & state!=proposed &
 type=route & (route=hiking | route=foot) & state!=proposed &
   (kct_green=major | kct_green=yes | kct_green=local | kct_green=learning | kct_green=interesting_object | kct_green=peak | kct_green=ruin | osmc:symbol~'green:.*' | colour=green) {
   apply {
-    set bp_hike_green=yes;
-    add bp_hike_label='Zelena';
+    set cyklo_hike_green=yes;
+    add cyklo_hike_label='Zelena';
   }
 }
 
@@ -44,7 +44,7 @@ type=route & (route=hiking | route=foot) & state!=proposed &
 type=route & (route=hiking | route=foot) & state!=proposed &
   (kct_yellow=major | kct_yellow=yes | kct_yellow=local | kct_yellow=learning | kct_yellow=interesting_object | kct_yellow=peak | kct_yellow=ruin | osmc:symbol~'yellow:.*' | colour=yellow) {
   apply {
-    set bp_hike_yellow=yes;
-    add bp_hike_label='Zluta';
+    set cyklo_hike_yellow=yes;
+    add cyklo_hike_label='Zluta';
   }
 }

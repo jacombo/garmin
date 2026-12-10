@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate mkgmap-compatible Garmin TYP text files matching BezPodpory PRO styling."""
+"""Generate mkgmap-compatible Garmin TYP text files for Cyklo maps."""
 
 from __future__ import annotations
 

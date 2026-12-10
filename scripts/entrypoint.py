@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Main Docker build pipeline for Cyklo (BezPodpory-style) Garmin cycling maps."""
+"""Main Docker build pipeline for Cyklo Garmin cycling maps."""
 
 from __future__ import annotations
 
@@ -452,7 +452,7 @@ def build_region(args: argparse.Namespace, region_key: str, region_cfg: dict) ->
 def parse_args() -> argparse.Namespace:
     regions = load_regions()
     parser = argparse.ArgumentParser(
-        description="Build BezPodpory-style Cyklo Garmin cycling maps (MTB & ROAD) with contours, DEM, routes, and surface turn hints."
+        description="Build Cyklo Garmin cycling maps (MTB, ROAD, GRAVEL & Lite) with contours, DEM, routes, and surface turn hints."
     )
     parser.add_argument(
         "--region",
