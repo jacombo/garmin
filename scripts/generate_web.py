@@ -515,9 +515,6 @@ def build_html(
           <li>Připojte Garmin přes USB a zkopírujte soubor do složky <code>Garmin/</code> v zařízení (např. <code>Garmin/cz_mtb.img</code>).</li>
           <li>V nastavení aktivity → <em>Navigace → Mapa → Informace o mapě</em> zapněte tuto mapu a ostatní podklady vypněte.</li>
         </ol>
-        <div class="warn">
-          <strong>Tip pro navigaci:</strong> Nezapínejte volbu <em>„Vyhnout se hlavním silnicím“</em>. Mapa sama preferuje cyklotrasy a klidné cesty – tato volba by je mohla vyřadit.
-        </div>
       </div>
 
       <div class="panel">
