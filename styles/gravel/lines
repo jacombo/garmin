@@ -83,8 +83,10 @@ highway=* & (bicycle=no | bicycle=private | access=private | access=no) & bicycl
 
 (route=ferry | bp_ferry=yes) {
   set mkgmap:bicycle=no;
+  set mkgmap:car=no;
+  set mkgmap:foot=no;
   name '${name}' | 'Privoz';
-} [0x1b resolution 18]
+} [0x1b road_class=0 road_speed=0 resolution 18]
 
 # ------------------------------------------------------------------
 # Routable & visual highway rendering (5-level track grades & zoom-out overview)
@@ -262,4 +264,5 @@ highway=track {
 # Steps (distinct type 0x13, non-routable on bike)
 highway=steps {
   set mkgmap:bicycle=no;
-} [0x13 resolution 22]
+  set mkgmap:car=no;
+} [0x13 road_class=0 road_speed=0 resolution 22]

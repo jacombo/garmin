@@ -385,6 +385,7 @@ def build_region(args: argparse.Namespace, region_key: str, region_cfg: dict) ->
             download_file(THKUKUK_BOUNDS_URL, bounds_zip, refresh=args.refresh, max_age_hours=168.0)
 
         variants = resolve_variants(args.variant)
+        print(f"[build] Region '{region_key}' variants: {', '.join(variants)}")
         for variant in variants:
             build_variant(
                 region_key=region_key,
@@ -401,6 +402,7 @@ def build_region(args: argparse.Namespace, region_key: str, region_cfg: dict) ->
                 java_xmx=args.java_xmx,
                 work_region=work_region,
             )
+            write_sharing_page(CONFIG_PATH, OUTPUT_DIR)
     finally:
         if not args.keep_work:
             shutil.rmtree(work_region, ignore_errors=True)

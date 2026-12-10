@@ -416,13 +416,15 @@ class TestBuildRegionAndMain(unittest.TestCase):
                  patch.object(entrypoint, "DATA_DIR", data_dir), \
                  patch("entrypoint.prepare_osm_and_poly", return_value=(osm_pbf, poly_path)), \
                  patch("entrypoint.prepare_contours", return_value=None), \
-                 patch("entrypoint.build_variant") as bv_mock:
+                 patch("entrypoint.build_variant") as bv_mock, \
+                 patch("entrypoint.write_sharing_page") as web_mock:
                 entrypoint.build_region(args, "cz", SAMPLE_REGION_CFG)
 
             self.assertEqual(
                 [c.kwargs["variant"] for c in bv_mock.call_args_list],
                 ["mtb", "road", "gravel", "gravel_lite"],
             )
+            self.assertEqual(web_mock.call_count, 4)
             self.assertFalse((work_dir / "cz").exists())
 
             args.keep_work = True
@@ -431,7 +433,8 @@ class TestBuildRegionAndMain(unittest.TestCase):
                  patch.object(entrypoint, "DATA_DIR", data_dir), \
                  patch("entrypoint.prepare_osm_and_poly", return_value=(osm_pbf, poly_path)), \
                  patch("entrypoint.prepare_contours", return_value=None), \
-                 patch("entrypoint.build_variant"):
+                 patch("entrypoint.build_variant"), \
+                 patch("entrypoint.write_sharing_page"):
                 entrypoint.build_region(args, "cz", SAMPLE_REGION_CFG)
 
             self.assertTrue((work_dir / "cz").exists())
