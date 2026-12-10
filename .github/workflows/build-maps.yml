@@ -1,0 +1,205 @@
+name: Build Garmin Maps
+
+on:
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: "Regiony oddělené čárkou (např. cz,sk)"
+        required: false
+        default: "cz,sk"
+        type: string
+      variant:
+        description: "Varianta map"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - both
+          - lite
+          - mtb
+          - road
+          - gravel
+          - mtb_lite
+          - road_lite
+          - gravel_lite
+      with_bounds:
+        description: "Stáhnout bounds-latest.zip (~2.5 GB) pro vyhledávání adres"
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    - cron: "0 2 * * 1" # Každé pondělí ve 02:00 UTC
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-garmin-maps
+  cancel-in-progress: false
+
+jobs:
+  # 1. Jednorázově sestaví Docker image a naplní Buildx GHA cache pro paralelní joby
+  prepare-image:
+    runs-on: ubuntu-latest
+    outputs:
+      regions_json: ${{ steps.regions.outputs.matrix }}
+      variant: ${{ steps.params.outputs.variant }}
+      with_bounds: ${{ steps.params.outputs.with_bounds }}
+      week_key: ${{ steps.params.outputs.week_key }}
+    steps:
+      - name: Checkout repozitáře
+        uses: actions/checkout@v4
+
+      - name: Připravit parametry a matici regionů
+        id: regions
+        shell: python3 {0}
+        run: |
+          import json, os
+          raw = os.environ.get("INPUT_REGIONS") or "cz,sk,czsk"
+          regions = [r.strip().lower() for r in raw.split(",") if r.strip()]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"matrix={json.dumps(regions)}\n")
+        env:
+          INPUT_REGIONS: ${{ inputs.regions }}
+
+      - name: Nastavit variantu, bounds a týdenní cache klíč
+        id: params
+        run: |
+          echo "variant=${{ inputs.variant || 'all' }}" >> "$GITHUB_OUTPUT"
+          echo "with_bounds=${{ inputs.with_bounds == true }}" >> "$GITHUB_OUTPUT"
+          echo "week_key=$(date -u +%Y-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image & naplnit GHA cache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: garmin-cyklo:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Spustit unit testy uvnitř Docker image
+        run: |
+          docker run --rm --entrypoint python3 \
+            -v "$PWD/tests:/app/tests:ro" \
+            garmin-cyklo:latest \
+            -m unittest discover -s /app/tests -v
+
+  # 2. Paralelní build všech regionů současně (bez max-parallel: 1)
+  build:
+    needs: prepare-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        region: ${{ fromJson(needs.prepare-image.outputs.regions_json) }}
+
+    steps:
+      - name: Uvolnit místo na disku
+        uses: endersonmenezes/free-disk-space@v4
+        with:
+          remove_android: true
+          remove_dotnet: true
+          remove_haskell: true
+          remove_tool_cache: true
+
+      - name: Checkout repozitáře
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Obnovit Docker image z GHA cache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: garmin-cyklo:latest
+          cache-from: type=gha
+
+      - name: Připravit datové a výstupní adresáře
+        run: mkdir -p data/hgt data/contours data/common output
+
+      - name: Cache DEM (.hgt) a vrstevnic (${{ matrix.region }})
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/hgt
+            data/contours
+          key: garmin-dem-${{ matrix.region }}-${{ hashFiles('config/regions.json') }}
+          restore-keys: |
+            garmin-dem-${{ matrix.region }}-
+            garmin-dem-
+
+      - name: Cache bounds-latest.zip (volitelné, týdenní rotace)
+        if: needs.prepare-image.outputs.with_bounds == 'true'
+        uses: actions/cache@v4
+        with:
+          path: data/common/bounds-latest.zip
+          key: garmin-bounds-${{ needs.prepare-image.outputs.week_key }}
+          restore-keys: |
+            garmin-bounds-
+
+      - name: Vygenerovat mapy (${{ matrix.region }})
+        run: |
+          EXTRA_FLAGS=""
+          if [ "${{ needs.prepare-image.outputs.with_bounds }}" = "true" ]; then
+            EXTRA_FLAGS="--with-bounds"
+          fi
+          docker run --rm \
+            -e JAVA_XMX=8G \
+            -e LOW_DISK=true \
+            -v "$PWD/data:/data" \
+            -v "$PWD/output:/output" \
+            garmin-cyklo:latest \
+            --region "${{ matrix.region }}" \
+            --variant "${{ needs.prepare-image.outputs.variant }}" \
+            --basecamp \
+            --low-disk \
+            $EXTRA_FLAGS
+
+      - name: Nahrát výstupy jako workflow artifact (${{ matrix.region }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: maps-${{ matrix.region }}
+          path: |
+            output/${{ matrix.region }}_*.img
+            output/${{ matrix.region }}_*_basecamp.zip
+          retention-days: 1
+          if-no-files-found: error
+
+  # 3. Jeden finální job bezpečně nahraje všechny paralelní výstupy do jednoho Release tagu
+  release:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stáhnout artefakty ze všech paralelních buildů
+        uses: actions/download-artifact@v4
+        with:
+          pattern: maps-*
+          path: release-files
+          merge-multiple: true
+
+      - name: Nahrát mapy do GitHub Release
+        if: ${{ hashFiles('release-files/*.img', 'release-files/*.zip') != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "Garmin Cyklo mapy (latest)"
+          files: |
+            release-files/*.img
+            release-files/*_basecamp.zip
+
+      - name: Ověřit úspěch všech paralelních buildů
+        if: ${{ needs.build.result != 'success' }}
+        run: |
+          echo "Některý z paralelních regionových buildů selhal (status: ${{ needs.build.result }})."
+          exit 1
