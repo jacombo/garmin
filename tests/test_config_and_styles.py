@@ -59,8 +59,8 @@ class TestRegionsConfig(unittest.TestCase):
         for key, cfg in self.regions.items():
             fid_base = cfg["family_id_base"]
             mid_base = cfg["map_id_base"]
-            # MTB (+1), ROAD (+2), GRAVEL (+3), GRAVEL Lite (+4)
-            for offset in (1, 2, 3, 4):
+            # MTB (+1), ROAD (+2), GRAVEL (+3), GRAVEL Lite (+4), MTB Lite (+5), ROAD Lite (+6)
+            for offset in (1, 2, 3, 4, 5, 6):
                 fid = fid_base + offset
                 self.assertNotIn(fid, family_ids, f"Duplicate family ID {fid} for {key}")
                 family_ids.add(fid)

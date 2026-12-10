@@ -380,7 +380,7 @@ def _patterned_line(type_code: str, label: str, color: str, rows: list[str]) -> 
 
 
 def build_typ_text(variant: str, family_id: int, product_id: int = 1, code_page: int = 1252) -> str:
-    is_mtb = variant == "mtb"
+    is_mtb = variant in ("mtb", "mtb_lite")
     is_gravel = variant in ("gravel", "gravel_lite")
     sections: list[str] = []
 
@@ -702,7 +702,11 @@ def write_typ_file(out_path: Path, variant: str, family_id: int, product_id: int
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate Cyklo TYP text file")
-    parser.add_argument("--variant", choices=["mtb", "road", "gravel", "gravel_lite"], required=True)
+    parser.add_argument(
+        "--variant",
+        choices=["mtb", "road", "gravel", "mtb_lite", "road_lite", "gravel_lite"],
+        required=True,
+    )
     parser.add_argument("--family-id", type=int, required=True)
     parser.add_argument("--product-id", type=int, default=1)
     parser.add_argument("--out", type=Path, required=True)

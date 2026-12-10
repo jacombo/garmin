@@ -91,7 +91,7 @@ class TestOffsetRouteLine(unittest.TestCase):
 
 class TestBuildTypText(unittest.TestCase):
     def test_id_section_and_balanced_blocks(self) -> None:
-        for variant in ("mtb", "road", "gravel", "gravel_lite"):
+        for variant in ("mtb", "road", "gravel", "mtb_lite", "road_lite", "gravel_lite"):
             with self.subTest(variant=variant):
                 text = generate_typ.build_typ_text(variant, family_id=6311, product_id=2, code_page=65001)
                 self.assertIn("[_id]\nProductCode=2\nFID=6311\nCodePage=65001\n[end]", text)
@@ -137,6 +137,16 @@ class TestBuildTypText(unittest.TestCase):
             self.assertIn(token, lite_text)
 
         self.assertIn("Type=0x06\nLineWidth=5\nBorderWidth=1\nExtendedLabels=Y\nFontStyle=NoLabel", gravel_text)
+
+    def test_mtb_lite_and_road_lite_match_parent_typ_styling(self) -> None:
+        self.assertEqual(
+            generate_typ.build_typ_text("mtb", family_id=6315),
+            generate_typ.build_typ_text("mtb_lite", family_id=6315),
+        )
+        self.assertEqual(
+            generate_typ.build_typ_text("road", family_id=6316),
+            generate_typ.build_typ_text("road_lite", family_id=6316),
+        )
 
     def test_write_typ_file_and_cli_main(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

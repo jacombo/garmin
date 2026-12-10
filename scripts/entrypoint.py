@@ -38,6 +38,8 @@ VARIANT_SPECS = {
     "road": {"offset": 2, "style": "road", "label": "ROAD", "short": "road", "allow_dem": True},
     "gravel": {"offset": 3, "style": "gravel", "label": "GRAVEL", "short": "grv", "allow_dem": True},
     "gravel_lite": {"offset": 4, "style": "gravel", "label": "GRAVEL Lite", "short": "grvl", "allow_dem": False},
+    "mtb_lite": {"offset": 5, "style": "mtb", "label": "MTB Lite", "short": "mtbl", "allow_dem": False},
+    "road_lite": {"offset": 6, "style": "road", "label": "ROAD Lite", "short": "rdl", "allow_dem": False},
 }
 
 
@@ -45,6 +47,8 @@ def resolve_variants(variant_arg: str) -> list[str]:
     raw = variant_arg.strip().lower()
     if raw == "both":
         return ["mtb", "road"]
+    if raw == "lite":
+        return ["mtb_lite", "road_lite", "gravel_lite"]
     if raw == "all":
         return list(VARIANT_SPECS.keys())
     selected: list[str] = []
@@ -54,7 +58,7 @@ def resolve_variants(variant_arg: str) -> list[str]:
             continue
         if v not in VARIANT_SPECS:
             raise ValueError(
-                f"Unknown variant '{v}'. Available: {', '.join(VARIANT_SPECS.keys())}, both, all"
+                f"Unknown variant '{v}'. Available: {', '.join(VARIANT_SPECS.keys())}, both, lite, all"
             )
         if v not in selected:
             selected.append(v)
@@ -458,7 +462,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--variant",
         default="both",
-        help="Map variant(s): mtb, road, gravel, gravel_lite, both (mtb+road), all, or comma-separated list. Default: both",
+        help="Map variant(s): mtb, road, gravel, mtb_lite, road_lite, gravel_lite, both (mtb+road), lite, all, or comma-separated list. Default: both",
     )
     parser.add_argument(
         "--buffer-km",

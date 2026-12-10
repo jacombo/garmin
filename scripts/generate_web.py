@@ -47,6 +47,16 @@ def resolve_allowed_regions(regions: str | list[str] | None) -> list[str] | None
     return [r.strip().lower() for r in regions if r.strip()]
 
 
+VARIANT_UI = (
+    ("mtb", "MTB (.img)", "BaseCamp MTB (.zip)", "btn-mtb"),
+    ("mtb_lite", "MTB Lite (.img)", "BaseCamp MTB Lite (.zip)", "btn-mtb-lite"),
+    ("road", "ROAD (.img)", "BaseCamp ROAD (.zip)", "btn-road"),
+    ("road_lite", "ROAD Lite (.img)", "BaseCamp ROAD Lite (.zip)", "btn-road-lite"),
+    ("gravel", "GRAVEL (.img)", "BaseCamp GRAVEL (.zip)", "btn-gravel"),
+    ("gravel_lite", "GRAVEL Lite (.img)", "BaseCamp GRAVEL Lite (.zip)", "btn-lite"),
+)
+
+
 def collect_regions(
     regions_cfg: dict,
     output_dir: Path,
@@ -56,20 +66,18 @@ def collect_regions(
     for key, cfg in regions_cfg.items():
         if allowed_regions is not None and key not in allowed_regions:
             continue
-        mtb_img = _file_info(output_dir / f"{key}_mtb.img")
-        road_img = _file_info(output_dir / f"{key}_road.img")
-        gravel_img = _file_info(output_dir / f"{key}_gravel.img")
-        gravel_lite_img = _file_info(output_dir / f"{key}_gravel_lite.img")
-        mtb_bc = _file_info(output_dir / f"{key}_mtb_basecamp.zip")
-        road_bc = _file_info(output_dir / f"{key}_road_basecamp.zip")
-        gravel_bc = _file_info(output_dir / f"{key}_gravel_basecamp.zip")
-        gravel_lite_bc = _file_info(output_dir / f"{key}_gravel_lite_basecamp.zip")
+        files: dict[str, dict | None] = {}
+        mtimes: list[float] = []
+        for var, _, _, _ in VARIANT_UI:
+            img_info = _file_info(output_dir / f"{key}_{var}.img")
+            bc_info = _file_info(output_dir / f"{key}_{var}_basecamp.zip")
+            files[f"{var}_img"] = img_info
+            files[f"{var}_bc"] = bc_info
+            if img_info:
+                mtimes.append(img_info["mtime"])
+            if bc_info:
+                mtimes.append(bc_info["mtime"])
 
-        mtimes = [
-            f["mtime"]
-            for f in (mtb_img, road_img, gravel_img, gravel_lite_img, mtb_bc, road_bc, gravel_bc, gravel_lite_bc)
-            if f
-        ]
         if not mtimes:
             continue
 
@@ -81,14 +89,7 @@ def collect_regions(
             "display_name": cfg["display_name"],
             "buffer_km": cfg.get("default_buffer_km", 0),
             "multi_source": len(cfg.get("geofabrik_sources") or []) > 1,
-            "mtb_img": mtb_img,
-            "road_img": road_img,
-            "gravel_img": gravel_img,
-            "gravel_lite_img": gravel_lite_img,
-            "mtb_bc": mtb_bc,
-            "road_bc": road_bc,
-            "gravel_bc": gravel_bc,
-            "gravel_lite_bc": gravel_lite_bc,
+            **files,
             "updated": latest_str,
         })
     return items
@@ -116,20 +117,9 @@ def _render_region_card(reg: dict) -> str:
             f"</a>"
         )
 
-    buttons = "\n".join(
-        b
-        for b in (
-            btn(reg["mtb_img"], "MTB (.img)", "btn-mtb"),
-            btn(reg["road_img"], "ROAD (.img)", "btn-road"),
-            btn(reg["gravel_img"], "GRAVEL (.img)", "btn-gravel"),
-            btn(reg["gravel_lite_img"], "GRAVEL Lite (.img)", "btn-lite"),
-            btn(reg["mtb_bc"], "BaseCamp MTB (.zip)", "btn-sec"),
-            btn(reg["road_bc"], "BaseCamp ROAD (.zip)", "btn-sec"),
-            btn(reg["gravel_bc"], "BaseCamp GRAVEL (.zip)", "btn-sec"),
-            btn(reg["gravel_lite_bc"], "BaseCamp GRAVEL Lite (.zip)", "btn-sec"),
-        )
-        if b is not None
-    )
+    img_buttons = [btn(reg.get(f"{var}_img"), img_label, cls) for var, img_label, _, cls in VARIANT_UI]
+    bc_buttons = [btn(reg.get(f"{var}_bc"), bc_label, "btn-sec") for var, _, bc_label, _ in VARIANT_UI]
+    buttons = "\n".join(b for b in (*img_buttons, *bc_buttons) if b is not None)
 
     return f"""
     <article class="card" data-region="{html.escape(reg['key'])}">
@@ -358,10 +348,22 @@ def build_html(
       border-color: rgba(63, 185, 80, 0.45);
       color: #b7f5be;
     }}
+    .btn-mtb-lite {{
+      background: rgba(63, 185, 80, 0.08);
+      border-color: rgba(63, 185, 80, 0.35);
+      border-style: dashed;
+      color: #9be9a8;
+    }}
     .btn-road {{
       background: var(--road-bg);
       border-color: rgba(236, 73, 199, 0.45);
       color: #fbd0f1;
+    }}
+    .btn-road-lite {{
+      background: rgba(236, 73, 199, 0.08);
+      border-color: rgba(236, 73, 199, 0.35);
+      border-style: dashed;
+      color: #f5b6e6;
     }}
     .btn-gravel {{
       background: rgba(224, 159, 62, 0.15);
@@ -511,7 +513,7 @@ def build_html(
       <div class="panel">
         <h2>Jak nahrát mapu do Garminu</h2>
         <ol>
-          <li>Stáhněte soubor <code>.img</code> (verze <strong>MTB</strong> nebo <strong>ROAD</strong>).</li>
+          <li>Stáhněte soubor <code>.img</code> (verze <strong>MTB</strong>, <strong>ROAD</strong>, <strong>GRAVEL</strong> nebo jejich odlehčenou <strong>Lite</strong> variantu).</li>
           <li>Připojte Garmin přes USB a zkopírujte soubor do složky <code>Garmin/</code> v zařízení (např. <code>Garmin/cz_mtb.img</code>).</li>
           <li>V nastavení aktivity → <em>Navigace → Mapa → Informace o mapě</em> zapněte tuto mapu a ostatní podklady vypněte.</li>
         </ol>
@@ -520,10 +522,10 @@ def build_html(
       <div class="panel">
         <h2>Varianty map &amp; BaseCamp</h2>
         <ul>
-          <li><strong>MTB</strong>: klasická terénní verze – červené/modré/zelené/žluté turistické trasy, cyklotrasy, pole, elektrické vedení a výrazné pěšiny.</li>
-          <li><strong>ROAD</strong>: čistší varianta pro silnici a lehký gravel – cyklotrasy a zpevněné cesty, vynechává turistické značky, pole a dráty.</li>
-          <li><strong>GRAVEL</strong>: vylepšená mapa s 5 stupni lesních/polních cest (<code>grade1–5</code>), fázovaným souběhem turistických značek, přívozy, sedly, cykloservisy, vlakovými zastávkami a čistším displejem.</li>
-          <li><strong>GRAVEL Lite</strong>: totožný styl jako GRAVEL, ale bez DEM stínování terénu – menší soubor a maximální rychlost vykreslování na Edge.</li>
+          <li><strong>MTB / MTB Lite</strong>: klasická terénní verze – červené/modré/zelené/žluté turistické trasy, cyklotrasy, pole, elektrické vedení a výrazné pěšiny.</li>
+          <li><strong>ROAD / ROAD Lite</strong>: čistší varianta pro silnici a lehký gravel – cyklotrasy a zpevněné cesty, vynechává turistické značky, pole a dráty.</li>
+          <li><strong>GRAVEL / GRAVEL Lite</strong>: vylepšená mapa s 5 stupni lesních/polních cest (<code>grade1–5</code>), fázovaným souběhem turistických značek, přívozy, sedly, cykloservisy, vlakovými zastávkami a čistším displejem.</li>
+          <li><strong>Lite verze (MTB Lite, ROAD Lite, GRAVEL Lite)</strong>: totožný styl jako plná varianta, ale bez DEM stínování terénu – menší soubor a maximální rychlost vykreslování na Edge.</li>
           <li><strong>BaseCamp</strong>: rozbalte <code>_basecamp.zip</code> do <code>C:\\ProgramData\\Garmin\\Maps</code> (Windows) nebo <code>~/Library/Application Support/Garmin/Maps</code> (macOS). Všechny varianty lze mít nainstalované zároveň.</li>
         </ul>
       </div>

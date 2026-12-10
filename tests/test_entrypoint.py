@@ -56,8 +56,12 @@ class TestEntrypointHelpers(unittest.TestCase):
 
     def test_resolve_variants(self) -> None:
         self.assertEqual(entrypoint.resolve_variants("both"), ["mtb", "road"])
-        self.assertEqual(entrypoint.resolve_variants("all"), ["mtb", "road", "gravel", "gravel_lite"])
-        self.assertEqual(entrypoint.resolve_variants("gravel, mtb, gravel"), ["gravel", "mtb"])
+        self.assertEqual(entrypoint.resolve_variants("lite"), ["mtb_lite", "road_lite", "gravel_lite"])
+        self.assertEqual(
+            entrypoint.resolve_variants("all"),
+            ["mtb", "road", "gravel", "gravel_lite", "mtb_lite", "road_lite"],
+        )
+        self.assertEqual(entrypoint.resolve_variants("gravel, mtb_lite, gravel"), ["gravel", "mtb_lite"])
         with self.assertRaises(ValueError):
             entrypoint.resolve_variants("unknown")
         with self.assertRaises(ValueError):
@@ -327,7 +331,7 @@ class TestBuildVariant(unittest.TestCase):
             self.assertFalse((work_region / "mkgmap_mtb").exists())
             self.assertFalse((work_region / "mtb.txt").exists())
 
-    def test_build_variant_gravel_and_gravel_lite_dem_and_overview_name(self) -> None:
+    def test_build_variant_lite_variants_omit_dem_and_keep_parent_styles(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             data_dir = tmp_path / "data"
@@ -343,7 +347,7 @@ class TestBuildVariant(unittest.TestCase):
 
             def fake_run(cmd: list[str], cwd: Path | None = None) -> None:
                 if "/opt/mkgmap/mkgmap.jar" in cmd:
-                    for v in ("gravel", "gravel_lite"):
+                    for v in ("gravel", "gravel_lite", "mtb_lite", "road_lite"):
                         out_dir = work_region / f"mkgmap_{v}"
                         if f"--output-dir={out_dir}" in cmd:
                             mkgmap_cmds[v] = cmd
@@ -353,7 +357,7 @@ class TestBuildVariant(unittest.TestCase):
                  patch.object(entrypoint, "OUTPUT_DIR", output_dir), \
                  patch.object(entrypoint, "STYLES_DIR", STYLES_DIR), \
                  patch("entrypoint.run", side_effect=fake_run):
-                for variant in ("gravel", "gravel_lite"):
+                for variant in ("gravel", "gravel_lite", "mtb_lite", "road_lite"):
                     entrypoint.build_variant(
                         region_key="czsk",
                         region_cfg=SAMPLE_MULTI_CFG,
@@ -372,15 +376,28 @@ class TestBuildVariant(unittest.TestCase):
 
             gravel_cmd = mkgmap_cmds["gravel"]
             lite_cmd = mkgmap_cmds["gravel_lite"]
+            mtb_lite_cmd = mkgmap_cmds["mtb_lite"]
+            road_lite_cmd = mkgmap_cmds["road_lite"]
 
             self.assertIn(f"--style-file={STYLES_DIR / 'gravel'}", gravel_cmd)
             self.assertIn(f"--style-file={STYLES_DIR / 'gravel'}", lite_cmd)
+            self.assertIn(f"--style-file={STYLES_DIR / 'mtb'}", mtb_lite_cmd)
+            self.assertIn(f"--style-file={STYLES_DIR / 'road'}", road_lite_cmd)
+
             self.assertIn("--family-id=6403", gravel_cmd)
             self.assertIn("--family-id=6404", lite_cmd)
+            self.assertIn("--family-id=6405", mtb_lite_cmd)
+            self.assertIn("--family-id=6406", road_lite_cmd)
+
             self.assertIn(f"--dem={data_dir / 'hgt'}", gravel_cmd)
             self.assertNotIn(f"--dem={data_dir / 'hgt'}", lite_cmd)
+            self.assertNotIn(f"--dem={data_dir / 'hgt'}", mtb_lite_cmd)
+            self.assertNotIn(f"--dem={data_dir / 'hgt'}", road_lite_cmd)
+
             self.assertIn("--overview-mapname=czsk_grv", gravel_cmd)
             self.assertIn("--overview-mapname=czs_grvl", lite_cmd)
+            self.assertIn("--overview-mapname=czs_mtbl", mtb_lite_cmd)
+            self.assertIn("--overview-mapname=czsk_rdl", road_lite_cmd)
 
     def test_build_variant_raises_if_gmapsupp_missing_and_uses_coastal_fallback(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -461,9 +478,9 @@ class TestBuildRegionAndMain(unittest.TestCase):
 
             self.assertEqual(
                 [c.kwargs["variant"] for c in bv_mock.call_args_list],
-                ["mtb", "road", "gravel", "gravel_lite"],
+                ["mtb", "road", "gravel", "gravel_lite", "mtb_lite", "road_lite"],
             )
-            self.assertEqual(web_mock.call_count, 4)
+            self.assertEqual(web_mock.call_count, 6)
             self.assertFalse((work_dir / "cz").exists())
 
             args.keep_work = True

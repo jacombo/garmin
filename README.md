@@ -4,11 +4,11 @@ Kontejnerizovaný generátor minimalistických cyklistických map pro Garmin Edg
 
 ## Co mapy umí (všechny PRO funkce)
 
-- **Čtyři varianty (`MTB`, `ROAD`, `GRAVEL`, `GRAVEL Lite`)** s oddělenými Family ID a Tile ID – v BaseCampu i na zařízení je lze mít nainstalované současně:
-  - **MTB**: cyklotrasy, červená/modrá/zelená/žlutá turistická značka (KČT + `osmc:symbol`), vrstevnice, pole, elektrické vedení, výrazné pěšiny.
-  - **ROAD**: minimalistická verze pro silnici a lehký gravel – cyklotrasy, vrstevnice, bez turistických tras, polí a elektrického vedení, tenké pěšiny.
-  - **GRAVEL**: vylepšená mapa s 5 vizuálními úrovněmi lesních/polních cest (`tracktype=grade1..5` + `smoothness`), fázovaným nepřekrývajícím se souběhem turistických tras, přívozy (`route=ferry`), ochranou před těžkým `mtb:scale`/`sac_scale`, bikepackingovými POI (horská sedla, cykloservisy/pumpičky, vlakové zastávky), přehlednějším oddálením a méně rušivými štítky cest.
-  - **GRAVEL Lite**: shodný styl jako `GRAVEL`, ale bez vkládání DEM stínování terénu – menší `.img` soubor a rychlejší vykreslování na Edge.
+- **Šest variant (`MTB`, `ROAD`, `GRAVEL` a jejich odlehčené verze `MTB Lite`, `ROAD Lite`, `GRAVEL Lite`)** s oddělenými Family ID a Tile ID – v BaseCampu i na zařízení je lze mít nainstalované současně:
+  - **MTB / MTB Lite**: cyklotrasy, červená/modrá/zelená/žlutá turistická značka (KČT + `osmc:symbol`), vrstevnice, pole, elektrické vedení, výrazné pěšiny.
+  - **ROAD / ROAD Lite**: minimalistická verze pro silnici a lehký gravel – cyklotrasy, vrstevnice, bez turistických tras, polí a elektrického vedení, tenké pěšiny.
+  - **GRAVEL / GRAVEL Lite**: vylepšená mapa s 5 vizuálními úrovněmi lesních/polních cest (`tracktype=grade1..5` + `smoothness`), fázovaným nepřekrývajícím se souběhem turistických tras, přívozy (`route=ferry`), ochranou před těžkým `mtb:scale`/`sac_scale`, bikepackingovými POI (horská sedla, cykloservisy/pumpičky, vlakové zastávky), přehlednějším oddálením a méně rušivými štítky cest.
+  - **Lite varianty (`mtb_lite`, `road_lite`, `gravel_lite`)**: shodný styl jako plné verze, ale bez vkládání DEM stínování terénu – menší `.img` soubor a maximální rychlost vykreslování na Edge (lze spustit souhrnně přes `--variant lite` nebo `--variant all`).
 - **Rozšířené hlášení odboček**: názvy cest obsahují značení trasy a povrch (`Modra, Pesina`, `Zelena, Sut`, `Polnacka`, `Cyklo 12, Asfalt` atd.).
 - **Prioritizace cyklotras při navigaci**: cyklotrasy a klidné cesty mají vyšší směrovací třídu, silnice I. třídy jsou potlačené a dálnice jsou pro kolo zakázané (v Garminu **nezapínejte** volbu *„Vyhnout se hlavním silnicím“*).
 - **Příhraniční přesah ~50 km**: u Česka (`cz`) a Slovenska (`sk`) se automaticky stáhnou sousední regiony, oříznou na polygon s 50 km bufferem a sloučí.
@@ -51,7 +51,7 @@ JAVA_XMX=8G RUN_ON_START=true docker compose up -d
 Volitelné proměnné prostředí pro `garmin-scheduler`:
 - `SCHEDULE_TIME` (výchozí `01:00`), `TZ` (výchozí `Europe/Prague`)
 - `SCHEDULE_REGIONS` (výchozí `cz`, nebo např. `cz,sk` či `all`)
-- `SCHEDULE_VARIANT` (`all`, `both`, `mtb`, `road`, `gravel`, `gravel_lite`, výchozí `all` v `docker-compose.yml`)
+- `SCHEDULE_VARIANT` (`all`, `both`, `lite`, `mtb`, `road`, `gravel`, `mtb_lite`, `road_lite`, `gravel_lite`, výchozí `all` v `docker-compose.yml`)
 - `SCHEDULE_WITH_BOUNDS` (`true`/`false`, výchozí `true` v `docker-compose.yml` pro vyhledávání adres)
 - `SCHEDULE_BASECAMP` (`true`/`false`, výchozí `true`)
 - `LOW_DISK` (`true`/`false`, výchozí `true` v `docker-compose.yml` – po zpracování smaže stažené `.osm.pbf` soubory z `./data/osm/` a průběžně čistí pracovní adresáře)
