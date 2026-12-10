@@ -485,7 +485,7 @@ def build_html(
 <body>
   <div class="wrap">
     <header>
-      <span class="eyebrow">CykloPRO • Garmin Edge &amp; BaseCamp</span>
+      <span class="eyebrow">Cyklo • Garmin Edge &amp; BaseCamp</span>
       <h1>Minimalistické mapové podklady pro cyklisty</h1>
       <p>
         Přehledné mapy bez zbytečného balastu pro rychlé vykreslování, delší výdrž baterie a jasné odbočky včetně povrchu cesty
