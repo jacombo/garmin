@@ -86,6 +86,26 @@ class TestDownloadFile(unittest.TestCase):
 
             self.assertEqual(dest.read_bytes(), b"keep-me")
 
+    def test_cleans_up_part_file_on_stream_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "file.pbf"
+            resp = MagicMock()
+            resp.headers = {"content-length": "100"}
+            resp.__enter__.return_value = resp
+            resp.__exit__.return_value = False
+
+            def broken_iter(chunk_size: int = 1024):
+                yield b"partial-bytes"
+                raise RuntimeError("network drop")
+
+            resp.iter_content.side_effect = broken_iter
+            with patch("geo_utils.requests.get", return_value=resp):
+                with self.assertRaises(RuntimeError):
+                    geo_utils.download_file("https://example.com/file.pbf", dest, refresh=True)
+
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_suffix(".pbf.part").exists())
+
 
 class TestHgtPreparation(unittest.TestCase):
     def test_convert_geotiff_to_hgt_calls_gdal_and_cleans_intermediates(self) -> None:

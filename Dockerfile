@@ -36,12 +36,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && apt-get purge -y --auto-remove g++ python3-dev \
  && rm -rf /var/lib/apt/lists/*
 
-# Install mkgmap and splitter
+# Install mkgmap and splitter (strip docs/examples to keep image small)
 RUN mkdir -p /opt/mkgmap /opt/splitter \
  && curl -fsSL "https://www.mkgmap.org.uk/download/mkgmap-${MKGMAP_VERSION}.tar.gz" \
     | tar -xz --strip-components=1 -C /opt/mkgmap \
  && curl -fsSL "https://www.mkgmap.org.uk/download/splitter-${SPLITTER_VERSION}.tar.gz" \
-    | tar -xz --strip-components=1 -C /opt/splitter
+    | tar -xz --strip-components=1 -C /opt/splitter \
+ && rm -rf /opt/mkgmap/doc /opt/mkgmap/examples /opt/splitter/doc /root/.cache
 
 WORKDIR /app
 

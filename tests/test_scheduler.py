@@ -95,7 +95,7 @@ class TestRunBuildAndMain(unittest.TestCase):
         proc.returncode = 0
 
         with patch("scheduler.subprocess.Popen", return_value=proc) as popen_mock:
-            rc = scheduler.run_build("cz,sk", "all", basecamp=True, with_bounds=True)
+            rc = scheduler.run_build("cz,sk", "all", basecamp=True, with_bounds=True, low_disk=True)
 
         self.assertEqual(rc, 0)
         cmd = popen_mock.call_args.args[0]
@@ -108,11 +108,13 @@ class TestRunBuildAndMain(unittest.TestCase):
         self.assertIn("--continue-on-error", cmd)
         self.assertIn("--basecamp", cmd)
         self.assertIn("--with-bounds", cmd)
+        self.assertIn("--low-disk", cmd)
 
         with patch("scheduler.subprocess.Popen", return_value=proc) as popen_mock2:
-            scheduler.run_build("at", "road", basecamp=False, with_bounds=False)
+            scheduler.run_build("at", "road", basecamp=False, with_bounds=False, low_disk=False)
         self.assertNotIn("--basecamp", popen_mock2.call_args.args[0])
         self.assertNotIn("--with-bounds", popen_mock2.call_args.args[0])
+        self.assertNotIn("--low-disk", popen_mock2.call_args.args[0])
 
     def test_run_build_terminates_and_kills_on_stop_event(self) -> None:
         proc = MagicMock()
@@ -140,6 +142,7 @@ class TestRunBuildAndMain(unittest.TestCase):
             "SCHEDULE_VARIANT": "all",
             "SCHEDULE_BASECAMP": "false",
             "SCHEDULE_WITH_BOUNDS": "true",
+            "LOW_DISK": "true",
             "RUN_ON_START": "true",
             "WEB_ENABLED": "true",
             "WEB_PORT": "6123",
@@ -153,7 +156,7 @@ class TestRunBuildAndMain(unittest.TestCase):
 
         self.assertEqual(rc, 0)
         srv_mock.assert_called_once_with(6123)
-        build_mock.assert_called_once_with("cz,at,czsk", "all", False, with_bounds=True)
+        build_mock.assert_called_once_with("cz,at,czsk", "all", False, with_bounds=True, low_disk=True)
         self.assertEqual(web_mock.call_count, 2)
         mock_server.shutdown.assert_called_once()
         mock_server.server_close.assert_called_once()

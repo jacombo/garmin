@@ -33,23 +33,28 @@ def download_file(url: str, dest: Path, refresh: bool = False, max_age_hours: fl
 
     tmp_path = dest.with_suffix(dest.suffix + ".part")
     print(f"[download] {url} -> {dest}")
-    with requests.get(url, stream=True, timeout=120) as resp:
-        resp.raise_for_status()
-        total = int(resp.headers.get("content-length", 0))
-        downloaded = 0
-        last_pct = -10
-        with open(tmp_path, "wb") as f:
-            for chunk in resp.iter_content(chunk_size=1024 * 1024):
-                if not chunk:
-                    continue
-                f.write(chunk)
-                downloaded += len(chunk)
-                if total > 0:
-                    pct = int(downloaded * 100 / total)
-                    if pct >= last_pct + 20:
-                        last_pct = pct
-                        print(f"  ... {pct}% ({downloaded // (1024 * 1024)} MB)")
-    tmp_path.replace(dest)
+    try:
+        with requests.get(url, stream=True, timeout=120) as resp:
+            resp.raise_for_status()
+            total = int(resp.headers.get("content-length", 0))
+            downloaded = 0
+            last_pct = -10
+            with open(tmp_path, "wb") as f:
+                for chunk in resp.iter_content(chunk_size=1024 * 1024):
+                    if not chunk:
+                        continue
+                    f.write(chunk)
+                    downloaded += len(chunk)
+                    if total > 0:
+                        pct = int(downloaded * 100 / total)
+                        if pct >= last_pct + 20:
+                            last_pct = pct
+                            print(f"  ... {pct}% ({downloaded // (1024 * 1024)} MB)")
+        tmp_path.replace(dest)
+    except BaseException:
+        if tmp_path.exists():
+            tmp_path.unlink()
+        raise
     return dest
 
 
@@ -289,9 +294,12 @@ def ensure_hgt_files(
                 aux.unlink()
             available.append(hgt_path)
             print(f"[dem] Prepared {hgt_path.name} ({dem_res}\")")
-        except Exception as exc:
+        except BaseException as exc:
             if tif_path.exists():
                 tif_path.unlink()
-            print(f"[dem] Warning: failed to fetch/convert {name}: {exc}")
+            if isinstance(exc, Exception):
+                print(f"[dem] Warning: failed to fetch/convert {name}: {exc}")
+            else:
+                raise
 
     return sorted(available)

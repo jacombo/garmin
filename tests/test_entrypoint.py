@@ -129,6 +129,40 @@ class TestPrepareOsmAndContours(unittest.TestCase):
             self.assertEqual(cmds[2][:2], ["osmium", "merge"])
             self.assertEqual(list(work_region.glob("neighbor_*.osm.pbf")), [])
 
+    def test_prepare_osm_and_poly_low_disk_deletes_cached_pbfs_immediately(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            data_dir = tmp_path / "data"
+            work_region = tmp_path / "work" / "cz"
+
+            def fake_download(url: str, dest: Path, refresh: bool = False, max_age_hours: float = 24.0) -> Path:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(b"pbf")
+                return dest
+
+            def fake_write_poly(_geom, poly_path: Path, name: str = "region") -> Path:
+                poly_path.parent.mkdir(parents=True, exist_ok=True)
+                poly_path.write_text(f"{name}\n1\n0 0\nEND\nEND\n", encoding="utf-8")
+                return poly_path
+
+            def fake_run(cmd: list[str], cwd: Path | None = None) -> None:
+                out_idx = cmd.index("-o") + 1
+                Path(cmd[out_idx]).write_bytes(b"pbf")
+
+            with patch.object(entrypoint, "DATA_DIR", data_dir), \
+                 patch("entrypoint.download_file", side_effect=fake_download), \
+                 patch("entrypoint.parse_poly", return_value="geom"), \
+                 patch("entrypoint.union_polygons", return_value="geom"), \
+                 patch("entrypoint.buffer_polygon_km", return_value="buf_geom"), \
+                 patch("entrypoint.write_poly", side_effect=fake_write_poly), \
+                 patch("entrypoint.run", side_effect=fake_run):
+                merged, _ = entrypoint.prepare_osm_and_poly(
+                    "cz", SAMPLE_REGION_CFG, buffer_km=50, refresh=False, work_region=work_region, low_disk=True
+                )
+
+            self.assertTrue(merged.is_file())
+            self.assertEqual(list((data_dir / "osm").glob("*.osm.pbf")), [])
+
     def test_prepare_osm_and_poly_multi_source_merges_sources_and_unions_polys(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -288,6 +322,11 @@ class TestBuildVariant(unittest.TestCase):
             with zipfile.ZipFile(bc_zip) as zf:
                 self.assertEqual(zf.namelist(), ["Cesko.gmap/Product1/tile.img"])
 
+            # Per-variant intermediates must be cleaned immediately after build_variant finishes
+            self.assertFalse((work_region / "split_mtb").exists())
+            self.assertFalse((work_region / "mkgmap_mtb").exists())
+            self.assertFalse((work_region / "mtb.txt").exists())
+
     def test_build_variant_gravel_and_gravel_lite_dem_and_overview_name(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -438,6 +477,72 @@ class TestBuildRegionAndMain(unittest.TestCase):
                 entrypoint.build_region(args, "cz", SAMPLE_REGION_CFG)
 
             self.assertTrue((work_dir / "cz").exists())
+
+    def test_build_region_deletes_osm_merged_after_combined_and_respects_refresh_common(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            work_dir = tmp_path / "work"
+            data_dir = tmp_path / "data"
+            work_cz = work_dir / "cz"
+            work_cz.mkdir(parents=True)
+            osm_merged = work_cz / "osm_merged.osm.pbf"
+            osm_merged.write_bytes(b"osm-merged")
+            poly_path = work_cz / "buffered.poly"
+            poly_path.write_text("poly", encoding="utf-8")
+            contours_pbf = data_dir / "contours" / "cz.osm.pbf"
+            contours_pbf.parent.mkdir(parents=True)
+            contours_pbf.write_bytes(b"ctr")
+
+            args = argparse.Namespace(
+                buffer_km=None,
+                refresh=True,
+                refresh_common=False,
+                low_disk=True,
+                no_dem=True,
+                contour_step=20,
+                dem_res=1,
+                jobs=2,
+                refresh_contours=False,
+                with_bounds=True,
+                variant="road",
+                basecamp=False,
+                unicode=False,
+                java_xmx="4G",
+                keep_work=False,
+            )
+
+            osm_merged_deleted_before_variant = False
+
+            def fake_run(cmd: list[str], cwd: Path | None = None) -> None:
+                out_idx = cmd.index("-o") + 1
+                Path(cmd[out_idx]).write_bytes(b"combined")
+
+            def fake_build_variant(**_kwargs) -> None:
+                nonlocal osm_merged_deleted_before_variant
+                osm_merged_deleted_before_variant = not osm_merged.exists()
+
+            def fake_prepare_osm(**_kwargs):
+                work_cz.mkdir(parents=True, exist_ok=True)
+                osm_merged.write_bytes(b"osm-merged")
+                poly_path.write_text("poly", encoding="utf-8")
+                return osm_merged, poly_path
+
+            with patch.object(entrypoint, "WORK_DIR", work_dir), \
+                 patch.object(entrypoint, "DATA_DIR", data_dir), \
+                 patch("entrypoint.prepare_osm_and_poly", side_effect=fake_prepare_osm), \
+                 patch("entrypoint.parse_poly", return_value="geom"), \
+                 patch("entrypoint.get_hgt_tiles_for_polygon", return_value=[(50, 14, "N50E014")]), \
+                 patch("entrypoint.ensure_hgt_files", return_value=[data_dir / "hgt" / "N50E014.hgt"]), \
+                 patch("entrypoint.prepare_contours", return_value=contours_pbf), \
+                 patch("entrypoint.run", side_effect=fake_run), \
+                 patch("entrypoint.download_file") as dl_mock, \
+                 patch("entrypoint.build_variant", side_effect=fake_build_variant), \
+                 patch("entrypoint.write_sharing_page"):
+                entrypoint.build_region(args, "cz", SAMPLE_REGION_CFG)
+
+            self.assertTrue(osm_merged_deleted_before_variant)
+            dl_mock.assert_called_once()
+            self.assertFalse(dl_mock.call_args.kwargs["refresh"])
 
     def test_main_cli_modes_and_continue_on_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

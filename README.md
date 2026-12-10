@@ -54,6 +54,7 @@ Volitelné proměnné prostředí pro `garmin-scheduler`:
 - `SCHEDULE_VARIANT` (`all`, `both`, `mtb`, `road`, `gravel`, `gravel_lite`, výchozí `all` v `docker-compose.yml`)
 - `SCHEDULE_WITH_BOUNDS` (`true`/`false`, výchozí `true` v `docker-compose.yml` pro vyhledávání adres)
 - `SCHEDULE_BASECAMP` (`true`/`false`, výchozí `true`)
+- `LOW_DISK` (`true`/`false`, výchozí `true` v `docker-compose.yml` – po zpracování smaže stažené `.osm.pbf` soubory z `./data/osm/` a průběžně čistí pracovní adresáře)
 - `RUN_ON_START` (`true`/`false`, výchozí `false`)
 
 ### 4. Webová stránka pro sdílení map

@@ -9,11 +9,13 @@ services:
     environment:
       - JAVA_XMX=${JAVA_XMX:-4G}
       - TZ=${TZ:-Europe/Prague}
+      - LOW_DISK=${LOW_DISK:-true}
       - SCHEDULE_TIME=${SCHEDULE_TIME:-01:00}
       - SCHEDULE_REGIONS=${SCHEDULE_REGIONS:-cz}
       - SCHEDULE_VARIANT=${SCHEDULE_VARIANT:-all}
       - SCHEDULE_BASECAMP=${SCHEDULE_BASECAMP:-true}
       - SCHEDULE_WITH_BOUNDS=${SCHEDULE_WITH_BOUNDS:-true}
+      - LOW_DISK=${LOW_DISK:-true}
       - RUN_ON_START=${RUN_ON_START:-false}
       - WEB_ENABLED=${WEB_ENABLED:-true}
       - WEB_PORT=${WEB_PORT:-6000}
@@ -31,6 +33,7 @@ services:
     environment:
       - JAVA_XMX=${JAVA_XMX:-4G}
       - TZ=${TZ:-Europe/Prague}
+      - LOW_DISK=${LOW_DISK:-true}
     volumes:
       - ./data:/data
       - ./output:/output

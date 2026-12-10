@@ -83,6 +83,7 @@ def prepare_osm_and_poly(
     buffer_km: int,
     refresh: bool,
     work_region: Path,
+    low_disk: bool = False,
 ) -> tuple[Path, Path]:
     """Download OSM PBFs, build buffered/unioned polygon, clip neighbors, and merge if needed."""
     osm_dir = DATA_DIR / "osm"
@@ -134,6 +135,8 @@ def prepare_osm_and_poly(
                 "-o", str(clipped),
                 str(n_pbf),
             ])
+            if low_disk:
+                n_pbf.unlink(missing_ok=True)
             merge_inputs.append(str(clipped))
 
     merged_osm = work_region / "osm_merged.osm.pbf"
@@ -141,6 +144,9 @@ def prepare_osm_and_poly(
 
     for p in work_region.glob("neighbor_*.osm.pbf"):
         p.unlink()
+    if low_disk:
+        for p in source_pbfs:
+            p.unlink(missing_ok=True)
     return merged_osm, buffered_poly_path
 
 
@@ -153,6 +159,7 @@ def prepare_contours(
     jobs: int,
     refresh: bool,
     work_region: Path,
+    keep_work: bool = False,
 ) -> Path | None:
     """Generate and cache elevation contours PBF from local/Copernicus HGT files."""
     if contour_step <= 0 or not hgt_files:
@@ -188,19 +195,21 @@ def prepare_contours(
         f"--jobs={jobs}",
         *[str(p) for p in hgt_files],
     ]
-    run(cmd)
+    try:
+        run(cmd)
 
-    generated = sorted(tmp_dir.glob("ctr*.osm.pbf"))
-    if not generated:
-        print("[contours] Warning: pyhgtmap produced no contour files, continuing without contours")
-        return None
+        generated = sorted(tmp_dir.glob("ctr*.osm.pbf"))
+        if not generated:
+            print("[contours] Warning: pyhgtmap produced no contour files, continuing without contours")
+            return None
 
-    if len(generated) == 1:
-        shutil.move(str(generated[0]), str(cached_contours))
-    else:
-        run(["osmium", "merge", "--overwrite", "-o", str(cached_contours), *[str(g) for g in generated]])
-
-    shutil.rmtree(tmp_dir, ignore_errors=True)
+        if len(generated) == 1:
+            shutil.move(str(generated[0]), str(cached_contours))
+        else:
+            run(["osmium", "merge", "--overwrite", "-o", str(cached_contours), *[str(g) for g in generated]])
+    finally:
+        if not keep_work:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
     return cached_contours
 
 
@@ -218,6 +227,7 @@ def build_variant(
     jobs: int,
     java_xmx: str,
     work_region: Path,
+    keep_work: bool = False,
 ) -> None:
     """Split PBF, generate TYP, compile Garmin IMG (+ optional BaseCamp .gmap) for one variant."""
     spec = VARIANT_SPECS[variant]
@@ -233,114 +243,134 @@ def build_variant(
 
     split_dir = work_region / f"split_{variant}"
     out_dir = work_region / f"mkgmap_{variant}"
+    typ_txt = work_region / f"{variant}.txt"
     shutil.rmtree(split_dir, ignore_errors=True)
     shutil.rmtree(out_dir, ignore_errors=True)
     split_dir.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"\n=== [{region_key.upper()} / {variant_upper}] Splitting map tiles ===")
-    run([
-        "java", f"-Xmx{java_xmx}",
-        "-jar", "/opt/splitter/splitter.jar",
-        "--max-nodes=1400000",
-        f"--mapid={map_id}",
-        f"--description={region_cfg['name']} {variant_upper}",
-        f"--output-dir={split_dir}",
-        "--output=pbf",
-        str(combined_pbf),
-    ])
-
-    code_page = 65001 if use_unicode else 1252
-    typ_txt = work_region / f"{variant}.txt"
-    write_typ_file(typ_txt, variant=variant, family_id=family_id, product_id=1, code_page=code_page)
-
-    display_name = f"{region_cfg['display_name']} {variant_upper}"
-    charset_flag = "--unicode" if use_unicode else "--latin1"
-    mkgmap_cmd = [
-        "java", f"-Xmx{java_xmx}",
-        "-jar", "/opt/mkgmap/mkgmap.jar",
-        f"--max-jobs={jobs}",
-        f"--style-file={STYLES_DIR / style_name}",
-        f"--family-id={family_id}",
-        "--product-id=1",
-        f"--family-name={display_name}",
-        f"--series-name={display_name}",
-        f"--area-name={region_cfg['name']}",
-        f"--description={region_cfg['name']} Cyklo {variant_upper}",
-        f"--overview-mapname={overview_name}",
-        f"--overview-mapnumber={int(region_cfg['map_id_base']) + variant_offset * 10000}",
-        charset_flag,
-        "--route",
-        "--drive-on=detect,right",
-        "--fix-roundabout-direction",
-        "--make-opposite-cycleways",
-        "--add-pois-to-areas",
-        "--pois-to-areas-placement=entrance=main;entrance=yes;building=entrance",
-        "--link-pois-to-ways",
-        "--process-destination",
-        "--process-exits",
-        "--housenumbers",
-        "--preserve-element-order",
-        "--index",
-        "--gmapsupp",
-        f"--output-dir={out_dir}",
-    ]
-
-    if basecamp:
-        mkgmap_cmd.append("--gmapi")
-
-    if effective_has_dem:
-        mkgmap_cmd.extend([
-            f"--dem={DATA_DIR / 'hgt'}",
-            "--dem-dists=9942,9942,9942,13248,44176",
-            "--overview-dem-dist=88368",
-            f"--dem-poly={poly_path}",
+    try:
+        print(f"\n=== [{region_key.upper()} / {variant_upper}] Splitting map tiles ===")
+        run([
+            "java", f"-Xmx{java_xmx}",
+            "-jar", "/opt/splitter/splitter.jar",
+            "--max-nodes=1400000",
+            f"--mapid={map_id}",
+            f"--description={region_cfg['name']} {variant_upper}",
+            f"--output-dir={split_dir}",
+            "--output=pbf",
+            str(combined_pbf),
         ])
 
-    if sea_zip and sea_zip.exists():
-        mkgmap_cmd.append(f"--precomp-sea={sea_zip}")
-    elif region_cfg.get("coastal"):
-        mkgmap_cmd.append("--generate-sea=extend-sea-sectors,close-gaps=6000,floodblocker")
+        code_page = 65001 if use_unicode else 1252
+        write_typ_file(typ_txt, variant=variant, family_id=family_id, product_id=1, code_page=code_page)
 
-    if bounds_zip and bounds_zip.exists():
-        mkgmap_cmd.append(f"--bounds={bounds_zip}")
+        display_name = f"{region_cfg['display_name']} {variant_upper}"
+        charset_flag = "--unicode" if use_unicode else "--latin1"
+        mkgmap_cmd = [
+            "java", f"-Xmx{java_xmx}",
+            "-jar", "/opt/mkgmap/mkgmap.jar",
+            f"--max-jobs={jobs}",
+            f"--style-file={STYLES_DIR / style_name}",
+            f"--family-id={family_id}",
+            "--product-id=1",
+            f"--family-name={display_name}",
+            f"--series-name={display_name}",
+            f"--area-name={region_cfg['name']}",
+            f"--description={region_cfg['name']} Cyklo {variant_upper}",
+            f"--overview-mapname={overview_name}",
+            f"--overview-mapnumber={int(region_cfg['map_id_base']) + variant_offset * 10000}",
+            charset_flag,
+            "--route",
+            "--drive-on=detect,right",
+            "--fix-roundabout-direction",
+            "--make-opposite-cycleways",
+            "--add-pois-to-areas",
+            "--pois-to-areas-placement=entrance=main;entrance=yes;building=entrance",
+            "--link-pois-to-ways",
+            "--process-destination",
+            "--process-exits",
+            "--housenumbers",
+            "--preserve-element-order",
+            "--index",
+            "--gmapsupp",
+            f"--output-dir={out_dir}",
+        ]
 
-    mkgmap_cmd.extend(["-c", str(split_dir / "template.args"), str(typ_txt)])
+        if basecamp:
+            mkgmap_cmd.append("--gmapi")
 
-    print(f"=== [{region_key.upper()} / {variant_upper}] Compiling Garmin map with mkgmap ===")
-    run(mkgmap_cmd)
+        if effective_has_dem:
+            mkgmap_cmd.extend([
+                f"--dem={DATA_DIR / 'hgt'}",
+                "--dem-dists=9942,9942,9942,13248,44176",
+                "--overview-dem-dist=88368",
+                f"--dem-poly={poly_path}",
+            ])
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    gmapsupp = out_dir / "gmapsupp.img"
-    if not gmapsupp.exists():
-        raise FileNotFoundError(f"Expected {gmapsupp} was not generated by mkgmap")
+        if sea_zip and sea_zip.exists():
+            mkgmap_cmd.append(f"--precomp-sea={sea_zip}")
+        elif region_cfg.get("coastal"):
+            mkgmap_cmd.append("--generate-sea=extend-sea-sectors,close-gaps=6000,floodblocker")
 
-    final_img = OUTPUT_DIR / f"{region_key}_{variant}.img"
-    tmp_img = OUTPUT_DIR / f".{region_key}_{variant}.img.tmp"
-    shutil.move(str(gmapsupp), str(tmp_img))
-    tmp_img.replace(final_img)
-    print(f"[output] Created {final_img} ({final_img.stat().st_size // (1024 * 1024)} MB)")
+        if bounds_zip and bounds_zip.exists():
+            mkgmap_cmd.append(f"--bounds={bounds_zip}")
 
-    if basecamp:
-        gmap_dirs = list(out_dir.glob("*.gmap"))
-        if gmap_dirs:
-            gmap_dir = gmap_dirs[0]
-            zip_path = OUTPUT_DIR / f"{region_key}_{variant}_basecamp.zip"
-            tmp_zip = OUTPUT_DIR / f".{region_key}_{variant}_basecamp.zip.tmp"
-            with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-                for file_path in sorted(gmap_dir.rglob("*")):
-                    if file_path.is_file():
-                        zf.write(file_path, arcname=file_path.relative_to(out_dir))
-            tmp_zip.replace(zip_path)
-            print(f"[output] Created BaseCamp archive {zip_path}")
+        mkgmap_cmd.extend(["-c", str(split_dir / "template.args"), str(typ_txt)])
+
+        print(f"=== [{region_key.upper()} / {variant_upper}] Compiling Garmin map with mkgmap ===")
+        run(mkgmap_cmd)
+
+        if not keep_work:
+            shutil.rmtree(split_dir, ignore_errors=True)
+
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        gmapsupp = out_dir / "gmapsupp.img"
+        if not gmapsupp.exists():
+            raise FileNotFoundError(f"Expected {gmapsupp} was not generated by mkgmap")
+
+        final_img = OUTPUT_DIR / f"{region_key}_{variant}.img"
+        tmp_img = OUTPUT_DIR / f".{region_key}_{variant}.img.tmp"
+        try:
+            shutil.move(str(gmapsupp), str(tmp_img))
+            tmp_img.replace(final_img)
+        except BaseException:
+            tmp_img.unlink(missing_ok=True)
+            raise
+        print(f"[output] Created {final_img} ({final_img.stat().st_size // (1024 * 1024)} MB)")
+
+        if basecamp:
+            gmap_dirs = list(out_dir.glob("*.gmap"))
+            if gmap_dirs:
+                gmap_dir = gmap_dirs[0]
+                zip_path = OUTPUT_DIR / f"{region_key}_{variant}_basecamp.zip"
+                tmp_zip = OUTPUT_DIR / f".{region_key}_{variant}_basecamp.zip.tmp"
+                try:
+                    with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                        for file_path in sorted(gmap_dir.rglob("*")):
+                            if file_path.is_file():
+                                zf.write(file_path, arcname=file_path.relative_to(out_dir))
+                    tmp_zip.replace(zip_path)
+                except BaseException:
+                    tmp_zip.unlink(missing_ok=True)
+                    raise
+                print(f"[output] Created BaseCamp archive {zip_path}")
+    finally:
+        if not keep_work:
+            shutil.rmtree(split_dir, ignore_errors=True)
+            shutil.rmtree(out_dir, ignore_errors=True)
+            typ_txt.unlink(missing_ok=True)
 
 
 def build_region(args: argparse.Namespace, region_key: str, region_cfg: dict) -> None:
     buffer_km = region_cfg["default_buffer_km"] if args.buffer_km is None else args.buffer_km
+    low_disk = bool(getattr(args, "low_disk", False))
+    refresh_common = bool(getattr(args, "refresh_common", False))
     work_region = WORK_DIR / region_key
     shutil.rmtree(work_region, ignore_errors=True)
     work_region.mkdir(parents=True, exist_ok=True)
 
+    osm_pbf: Path | None = None
     try:
         osm_pbf, poly_path = prepare_osm_and_poly(
             region_key=region_key,
@@ -348,6 +378,7 @@ def build_region(args: argparse.Namespace, region_key: str, region_cfg: dict) ->
             buffer_km=buffer_km,
             refresh=args.refresh,
             work_region=work_region,
+            low_disk=low_disk,
         )
 
         has_dem = False
@@ -367,22 +398,25 @@ def build_region(args: argparse.Namespace, region_key: str, region_cfg: dict) ->
             jobs=args.jobs,
             refresh=args.refresh_contours,
             work_region=work_region,
+            keep_work=args.keep_work,
         )
 
         combined_pbf = osm_pbf
         if contours_pbf is not None:
             combined_pbf = work_region / "combined.osm.pbf"
             run(["osmium", "merge", "--overwrite", "-o", str(combined_pbf), str(osm_pbf), str(contours_pbf)])
+            if not args.keep_work and (osm_pbf.parent == work_region or low_disk):
+                osm_pbf.unlink(missing_ok=True)
 
         sea_zip: Path | None = None
         if region_cfg.get("coastal"):
             sea_zip = DATA_DIR / "common" / "sea-latest.zip"
-            download_file(THKUKUK_SEA_URL, sea_zip, refresh=args.refresh, max_age_hours=168.0)
+            download_file(THKUKUK_SEA_URL, sea_zip, refresh=refresh_common, max_age_hours=168.0)
 
         bounds_zip: Path | None = None
         if args.with_bounds:
             bounds_zip = DATA_DIR / "common" / "bounds-latest.zip"
-            download_file(THKUKUK_BOUNDS_URL, bounds_zip, refresh=args.refresh, max_age_hours=168.0)
+            download_file(THKUKUK_BOUNDS_URL, bounds_zip, refresh=refresh_common, max_age_hours=168.0)
 
         variants = resolve_variants(args.variant)
         print(f"[build] Region '{region_key}' variants: {', '.join(variants)}")
@@ -401,11 +435,14 @@ def build_region(args: argparse.Namespace, region_key: str, region_cfg: dict) ->
                 jobs=args.jobs,
                 java_xmx=args.java_xmx,
                 work_region=work_region,
+                keep_work=args.keep_work,
             )
             write_sharing_page(CONFIG_PATH, OUTPUT_DIR)
     finally:
         if not args.keep_work:
             shutil.rmtree(work_region, ignore_errors=True)
+            if low_disk and osm_pbf is not None and osm_pbf.parent == DATA_DIR / "osm":
+                osm_pbf.unlink(missing_ok=True)
 
 
 def parse_args() -> argparse.Namespace:
@@ -465,12 +502,23 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--refresh",
         action="store_true",
-        help="Force re-download of cached OSM PBFs and sea/bounds archives",
+        help="Force re-download of cached OSM PBFs",
+    )
+    parser.add_argument(
+        "--refresh-common",
+        action="store_true",
+        help="Force re-download of cached sea-latest.zip and bounds-latest.zip",
     )
     parser.add_argument(
         "--refresh-contours",
         action="store_true",
         help="Force regeneration of cached elevation contour PBFs",
+    )
+    parser.add_argument(
+        "--low-disk",
+        action=argparse.BooleanOptionalAction,
+        default=os.environ.get("LOW_DISK", "false").lower() in ("1", "true", "yes", "on"),
+        help="Delete downloaded OSM PBF caches after use to minimize disk usage (default: $LOW_DISK or false)",
     )
     parser.add_argument(
         "--continue-on-error",
