@@ -49,7 +49,7 @@ jobs:
       week_key: ${{ steps.params.outputs.week_key }}
     steps:
       - name: Checkout repozitáře
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Připravit parametry a matici regionů
         id: regions
@@ -71,10 +71,10 @@ jobs:
           echo "week_key=$(date -u +%Y-W%V)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build Docker image & naplnit GHA cache
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: false
@@ -110,13 +110,13 @@ jobs:
           remove_tool_cache: true
 
       - name: Checkout repozitáře
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Obnovit Docker image z GHA cache
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: false
@@ -128,7 +128,7 @@ jobs:
         run: mkdir -p data/hgt data/contours data/common output
 
       - name: Cache DEM (.hgt) a vrstevnic (${{ matrix.region }})
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             data/hgt
@@ -140,7 +140,7 @@ jobs:
 
       - name: Cache bounds-latest.zip (volitelné, týdenní rotace)
         if: needs.prepare-image.outputs.with_bounds == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: data/common/bounds-latest.zip
           key: garmin-bounds-${{ needs.prepare-image.outputs.week_key }}
@@ -166,7 +166,7 @@ jobs:
             $EXTRA_FLAGS
 
       - name: Nahrát výstupy jako workflow artifact (${{ matrix.region }})
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: maps-${{ matrix.region }}
           path: |
@@ -182,10 +182,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repozitáře
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Stáhnout artefakty ze všech paralelních buildů
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: maps-*
           path: release-files
@@ -201,7 +201,7 @@ jobs:
 
       - name: Nahrát mapy do GitHub Release
         if: ${{ hashFiles('release-files/*.img', 'release-files/*.zip') != '' }}
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: latest
           name: "Garmin Cyklo mapy (latest)"
