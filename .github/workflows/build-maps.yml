@@ -26,7 +26,7 @@ on:
       with_bounds:
         description: "Stáhnout bounds-latest.zip (~2.5 GB) pro vyhledávání adres"
         required: false
-        default: false
+        default: true
         type: boolean
   schedule:
     - cron: "0 2 * * 1" # Každé pondělí ve 02:00 UTC
