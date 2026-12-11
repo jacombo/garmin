@@ -175,18 +175,29 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # 3. Jeden finální job bezpečně nahraje všechny paralelní výstupy do jednoho Release tagu
+  # 3. Jeden finální job bezpečně nahraje všechny paralelní výstupy do jednoho Release tagu a na web server
   release:
     needs: build
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repozitáře
+        uses: actions/checkout@v4
+
       - name: Stáhnout artefakty ze všech paralelních buildů
         uses: actions/download-artifact@v4
         with:
           pattern: maps-*
           path: release-files
           merge-multiple: true
+
+      - name: Vygenerovat index.html pro web
+        if: ${{ hashFiles('release-files/*.img', 'release-files/*.zip') != '' }}
+        run: |
+          python3 scripts/generate_web.py \
+            --config config/regions.json \
+            --output-dir release-files \
+            --regions all
 
       - name: Nahrát mapy do GitHub Release
         if: ${{ hashFiles('release-files/*.img', 'release-files/*.zip') != '' }}
@@ -197,6 +208,46 @@ jobs:
           files: |
             release-files/*.img
             release-files/*_basecamp.zip
+
+      - name: Zkopírovat mapy na web server (SSH/rsync)
+        if: ${{ hashFiles('release-files/*.img', 'release-files/*.zip') != '' }}
+        env:
+          WEB_HOST: ${{ secrets.WEB_HOST }}
+          WEB_PORT: ${{ secrets.WEB_PORT }}
+          WEB_USER: ${{ secrets.WEB_USER }}
+          WEB_SSH_KEY: ${{ secrets.WEB_SSH_KEY }}
+          WEB_PATH: ${{ secrets.WEB_PATH }}
+          WEB_KNOWN_HOSTS: ${{ secrets.WEB_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$WEB_HOST" ] || [ -z "$WEB_USER" ] || [ -z "$WEB_SSH_KEY" ] || [ -z "$WEB_PATH" ]; then
+            echo "::notice::Přeskakuji kopírování na web server – nastavte secrets WEB_HOST, WEB_USER, WEB_SSH_KEY a WEB_PATH."
+            exit 0
+          fi
+
+          PORT="${WEB_PORT:-22}"
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          KEY_FILE="$(mktemp ~/.ssh/deploy_key.XXXXXX)"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          printf '%s\n' "$WEB_SSH_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+
+          if [ -n "$WEB_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$WEB_KNOWN_HOSTS" > ~/.ssh/known_hosts
+            SSH_OPTS="-i $KEY_FILE -p $PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+          else
+            SSH_OPTS="-i $KEY_FILE -p $PORT -o StrictHostKeyChecking=accept-new"
+          fi
+
+          ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "mkdir -p '$WEB_PATH'"
+          rsync -avz --partial --delay-updates \
+            --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
+            -e "ssh $SSH_OPTS" \
+            --include="index.html" \
+            --include="*.img" \
+            --include="*_basecamp.zip" \
+            --exclude="*" \
+            release-files/ "$WEB_USER@$WEB_HOST:$WEB_PATH/"
 
       - name: Ověřit úspěch všech paralelních buildů
         if: ${{ needs.build.result != 'success' }}

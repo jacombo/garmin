@@ -90,6 +90,19 @@ JAVA_XMX=8G docker compose run --rm garmin-maps --region it --variant road
 docker compose run --rm garmin-maps --region cz --variant both --refresh
 ```
 
+## GitHub Actions & kopírování na web server
+
+Workflow [.github/workflows/build-maps.yml](.github/workflows/build-maps.yml) staví regiony paralelně, cachuje Docker vrstvy + DEM/vrstevnice, nahrává mapy do GitHub Release (`latest`) a po nastavení následujících **Repository Secrets** v GitHubu je včetně vygenerovaného `index.html` automaticky zkopíruje přes `SSH/rsync` na váš web server:
+
+- `WEB_HOST` – doména nebo IP serveru
+- `WEB_USER` – SSH uživatel
+- `WEB_SSH_KEY` – privátní SSH klíč pro nasazení
+- `WEB_PATH` – cílový adresář na serveru (např. `/var/www/garmin`)
+- `WEB_PORT` *(volitelné)* – SSH port (výchozí `22`)
+- `WEB_KNOWN_HOSTS` *(volitelné)* – veřejný host key serveru (`ssh-keyscan -H <host>`)
+
+Pokud některý ze 4 povinných secretů chybí, krok nasazení na web se bezpečně přeskočí a zůstane jen GitHub Release.
+
 ## Vlastní výšková data (Sonny LiDAR DTM)
 
 Pokud chcete použít LiDAR `.hgt` soubory z [sonny.4lima.de](https://sonny.4lima.de/) místo automatického Copernicus GLO-30:
