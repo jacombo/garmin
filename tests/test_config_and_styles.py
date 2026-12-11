@@ -81,6 +81,9 @@ class TestStylesConsistency(unittest.TestCase):
                 path = style_dir / fname
                 self.assertTrue(path.is_file(), f"Missing {path}")
                 self.assertGreater(path.stat().st_size, 0, f"Empty style file {path}")
+            # mkgmap ignores name-tag-list inside style options and requires it on CLI
+            options_text = (style_dir / "options").read_text(encoding="utf-8")
+            self.assertNotIn("name-tag-list", options_text)
 
     def test_custom_route_types_match_typ_definitions(self) -> None:
         mtb_typ = generate_typ.build_typ_text("mtb", family_id=6311)

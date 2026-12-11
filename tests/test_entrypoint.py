@@ -311,6 +311,7 @@ class TestBuildVariant(unittest.TestCase):
             self.assertIn("--family-id=6311", mkgmap_cmd)
             self.assertIn("--overview-mapnumber=63110000", mkgmap_cmd)
             self.assertIn("--overview-mapname=cz_mtb", mkgmap_cmd)
+            self.assertIn("--name-tag-list=name:cs,name,int_name", mkgmap_cmd)
             self.assertIn("--unicode", mkgmap_cmd)
             self.assertIn("--gmapi", mkgmap_cmd)
             self.assertIn(f"--dem={data_dir / 'hgt'}", mkgmap_cmd)

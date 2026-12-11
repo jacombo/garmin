@@ -284,6 +284,7 @@ def build_variant(
             f"--description={region_cfg['name']} Cyklo {variant_upper}",
             f"--overview-mapname={overview_name}",
             f"--overview-mapnumber={int(region_cfg['map_id_base']) + variant_offset * 10000}",
+            "--name-tag-list=name:cs,name,int_name",
             charset_flag,
             "--route",
             "--drive-on=detect,right",
