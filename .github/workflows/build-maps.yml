@@ -239,7 +239,36 @@ jobs:
             SSH_OPTS="-i $KEY_FILE -o Port=$PORT -o StrictHostKeyChecking=accept-new"
           fi
 
+          if ! command -v rsync >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends rsync
+          fi
+
           ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "mkdir -p '$WEB_PATH'"
+          if ! ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "command -v rsync >/dev/null 2>&1"; then
+            echo "::notice::Na cílovém serveru chybí rsync – pokouším se jej nainstalovat..."
+            ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" '
+              SUDO=""
+              if [ "$(id -u)" -ne 0 ]; then
+                if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+                  SUDO="sudo -n"
+                else
+                  exit 1
+                fi
+              fi
+              if command -v apt-get >/dev/null 2>&1; then
+                $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update && $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends rsync
+              elif command -v apk >/dev/null 2>&1; then
+                $SUDO apk add --no-cache rsync
+              elif command -v dnf >/dev/null 2>&1; then
+                $SUDO dnf install -y rsync
+              elif command -v yum >/dev/null 2>&1; then
+                $SUDO yum install -y rsync
+              else
+                exit 1
+              fi
+            ' || echo "::notice::Automatická instalace rsync se nezdařila, použiji fallback přes scp."
+          fi
+
           if ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "command -v rsync >/dev/null 2>&1"; then
             rsync -avz --partial --delay-updates \
               --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
