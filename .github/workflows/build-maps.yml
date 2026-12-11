@@ -209,7 +209,7 @@ jobs:
             release-files/*.img
             release-files/*_basecamp.zip
 
-      - name: Zkopírovat mapy na web server (SSH/rsync)
+      - name: Zkopírovat mapy na web server (SSH / rsync / scp)
         if: ${{ hashFiles('release-files/*.img', 'release-files/*.zip') != '' }}
         env:
           WEB_HOST: ${{ secrets.WEB_HOST }}
@@ -234,20 +234,33 @@ jobs:
 
           if [ -n "$WEB_KNOWN_HOSTS" ]; then
             printf '%s\n' "$WEB_KNOWN_HOSTS" > ~/.ssh/known_hosts
-            SSH_OPTS="-i $KEY_FILE -p $PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+            SSH_OPTS="-i $KEY_FILE -o Port=$PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
           else
-            SSH_OPTS="-i $KEY_FILE -p $PORT -o StrictHostKeyChecking=accept-new"
+            SSH_OPTS="-i $KEY_FILE -o Port=$PORT -o StrictHostKeyChecking=accept-new"
           fi
 
           ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "mkdir -p '$WEB_PATH'"
-          rsync -avz --partial --delay-updates \
-            --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
-            -e "ssh $SSH_OPTS" \
-            --include="index.html" \
-            --include="*.img" \
-            --include="*_basecamp.zip" \
-            --exclude="*" \
-            release-files/ "$WEB_USER@$WEB_HOST:$WEB_PATH/"
+          if ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "command -v rsync >/dev/null 2>&1"; then
+            rsync -avz --partial --delay-updates \
+              --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
+              -e "ssh $SSH_OPTS" \
+              --include="index.html" \
+              --include="*.img" \
+              --include="*_basecamp.zip" \
+              --exclude="*" \
+              release-files/ "$WEB_USER@$WEB_HOST:$WEB_PATH/"
+          else
+            echo "::notice::Na cílovém serveru není rsync – používám atomický přenos přes scp."
+            shopt -s nullglob
+            FILES=(release-files/index.html release-files/*.img release-files/*_basecamp.zip)
+            STAGE_DIR="${WEB_PATH%/}/.upload_tmp_${GITHUB_RUN_ID:-$$}"
+            ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "rm -rf '$STAGE_DIR' && mkdir -p '$STAGE_DIR'"
+            if ! scp $SSH_OPTS "${FILES[@]}" "$WEB_USER@$WEB_HOST:$STAGE_DIR/"; then
+              ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "rm -rf '$STAGE_DIR'" || true
+              exit 1
+            fi
+            ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "chmod 0644 '$STAGE_DIR'/* && mv -f '$STAGE_DIR'/* '$WEB_PATH/' && rmdir '$STAGE_DIR'"
+          fi
 
       - name: Ověřit úspěch všech paralelních buildů
         if: ${{ needs.build.result != 'success' }}
