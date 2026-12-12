@@ -191,6 +191,20 @@ class TestCollectAndRenderHtml(unittest.TestCase):
             html_text = (out_dir / "index.html").read_text(encoding="utf-8")
             self.assertIn('<link rel="canonical" href="https://mapy.example.cz/">', html_text)
             self.assertIn('<meta property="og:url" content="https://mapy.example.cz/">', html_text)
+            self.assertIn('<meta property="og:image" content="https://mapy.example.cz/og-image.png">', html_text)
+            self.assertIn('<meta property="og:image:secure_url" content="https://mapy.example.cz/og-image.png">', html_text)
+            self.assertIn('<meta property="og:image:width" content="1200">', html_text)
+            self.assertIn('<meta property="og:image:height" content="630">', html_text)
+            self.assertIn('<meta name="twitter:card" content="summary_large_image">', html_text)
+            self.assertIn('<meta name="twitter:image" content="https://mapy.example.cz/og-image.png">', html_text)
+
+            og_img = out_dir / "og-image.png"
+            self.assertTrue(og_img.is_file())
+            png_bytes = og_img.read_bytes()
+            self.assertTrue(png_bytes.startswith(b"\x89PNG\r\n\x1a\n"))
+            import struct
+            w, h = struct.unpack(">II", png_bytes[16:24])
+            self.assertEqual((w, h), (1200, 630))
 
             start = html_text.index('<script type="application/ld+json">') + len('<script type="application/ld+json">')
             end = html_text.index("</script>", start)

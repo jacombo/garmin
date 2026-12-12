@@ -10,6 +10,8 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+from og_image import write_og_png
+
 DEFAULT_CONFIG = Path("/app/config/regions.json")
 DEFAULT_OUTPUT = Path("/output")
 FAVICON_DATA_URI = (
@@ -247,11 +249,18 @@ def build_html(
         )
     canonical_tags = ""
     og_url_tag = ""
+    og_image_url = "og-image.png"
+    og_secure_tag = ""
     if resolved_base_url:
         canonical_url = html.escape(f"{resolved_base_url}/")
         canonical_tags = f'  <link rel="canonical" href="{canonical_url}">\n'
         og_url_tag = f'  <meta property="og:url" content="{canonical_url}">\n'
+        og_image_url = f"{resolved_base_url}/og-image.png"
+        if resolved_base_url.startswith("https://"):
+            og_secure_tag = f'  <meta property="og:image:secure_url" content="{html.escape(og_image_url)}">\n'
 
+    og_image_esc = html.escape(og_image_url)
+    og_image_alt = html.escape("Cyklo mapy pro Garmin Edge a BaseCamp – MTB, ROAD, GRAVEL a Lite")
     json_ld = _build_json_ld(regions, resolved_base_url, page_title, page_desc, generated_iso)
 
     if regions:
@@ -274,15 +283,27 @@ def build_html(
   <meta name="keywords" content="Garmin Edge mapy, OSM mapy Garmin, cyklomapy Garmin, MTB mapa, gravel mapa, BaseCamp mapy, turistické trasy Garmin, OpenStreetMap, vrstevnice Garmin">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#0f1411">
+  <meta name="application-name" content="Cyklo Mapy">
+  <meta name="apple-mobile-web-app-title" content="Cyklo Mapy">
+  <meta name="format-detection" content="telephone=no">
 {canonical_tags}  <meta property="og:type" content="website">
   <meta property="og:locale" content="cs_CZ">
   <meta property="og:site_name" content="Cyklo Mapy">
   <meta property="og:title" content="{html.escape(page_title)}">
   <meta property="og:description" content="{html.escape(page_desc)}">
-{og_url_tag}  <meta name="twitter:card" content="summary">
+  <meta property="og:updated_time" content="{html.escape(generated_iso)}">
+{og_url_tag}  <meta property="og:image" content="{og_image_esc}">
+{og_secure_tag}  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{og_image_alt}">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{html.escape(page_title)}">
   <meta name="twitter:description" content="{html.escape(page_desc)}">
+  <meta name="twitter:image" content="{og_image_esc}">
+  <meta name="twitter:image:alt" content="{og_image_alt}">
   <link rel="icon" type="image/svg+xml" href="{FAVICON_DATA_URI}">
+  <link rel="apple-touch-icon" href="og-image.png">
   <script type="application/ld+json">{json_ld}</script>
   <style>
     :root {{
@@ -709,6 +730,7 @@ def write_sharing_page(
 
     html_text = build_html(regions_cfg, output_dir, regions_filter=regions, base_url=resolved_base_url)
     target = _write_atomic(output_dir / "index.html", html_text)
+    write_og_png(output_dir / "og-image.png")
 
     robots_lines = ["User-agent: *", "Allow: /"]
     if resolved_base_url:
