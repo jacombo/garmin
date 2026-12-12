@@ -29,7 +29,7 @@ on:
         default: true
         type: boolean
   schedule:
-    - cron: "0 2 * * 1" # Každé pondělí ve 02:00 UTC
+    - cron: "0 2 * * *" # Každý den ve 02:00 UTC
 
 permissions:
   contents: write

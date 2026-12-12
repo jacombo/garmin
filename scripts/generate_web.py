@@ -144,6 +144,7 @@ def build_html(
     allowed = resolve_allowed_regions(regions_filter)
     regions = collect_regions(regions_cfg, output_dir, allowed_regions=allowed)
     generated_at = datetime.now().strftime("%d.%m.%Y %H:%M")
+    update_schedule = os.environ.get("WEB_UPDATE_TEXT", "denně v 02:00 UTC")
 
     if regions:
         cards_html = "\n".join(_render_region_card(r) for r in regions)
@@ -497,7 +498,7 @@ def build_html(
       <div class="stats">
         <span>Dostupné regiony: <strong>{len(regions)}</strong></span>
         <span>Stránka vygenerována: <strong>{html.escape(generated_at)}</strong></span>
-        <span>Aktualizace: <strong>denně v 01:00</strong></span>
+        <span>Aktualizace: <strong>{html.escape(update_schedule)}</strong></span>
       </div>
     </header>
 

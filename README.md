@@ -92,7 +92,7 @@ docker compose run --rm garmin-maps --region cz --variant both --refresh
 
 ## GitHub Actions & kopírování na web server
 
-Workflow [.github/workflows/build-maps.yml](.github/workflows/build-maps.yml) staví regiony paralelně, cachuje Docker vrstvy + DEM/vrstevnice, nahrává mapy do GitHub Release (`latest`) a po nastavení následujících **Repository Secrets** v GitHubu je včetně vygenerovaného `index.html` automaticky zkopíruje přes `SSH/rsync` na váš web server:
+Workflow [.github/workflows/build-maps.yml](.github/workflows/build-maps.yml) běží automaticky **každý den v 02:00 UTC** (`cron: "0 2 * * *"`) i ručně přes `workflow_dispatch`. Staví regiony paralelně, cachuje Docker vrstvy + DEM/vrstevnice, nahrává mapy do GitHub Release (`latest`) a po nastavení následujících **Repository Secrets** v GitHubu je včetně vygenerovaného `index.html` automaticky zkopíruje přes SSH (`rsync`, případně fallback `scp`) na váš web server:
 
 - `WEB_HOST` – doména nebo IP serveru
 - `WEB_USER` – SSH uživatel
@@ -120,6 +120,7 @@ Pokud chcete použít LiDAR `.hgt` soubory z [sonny.4lima.de](https://sonny.4lim
 - [scripts/geo_utils.py](scripts/geo_utils.py) – 50km bufferování `.poly` polygonů a stahování/konverze DEM `.hgt`
 - [scripts/generate_typ.py](scripts/generate_typ.py) – generátor TYP souborů (barvy, offsetové linie tras, 18×18 POI ikony)
 - [styles/mtb/](styles/mtb/lines), [styles/road/](styles/road/lines) & [styles/gravel/](styles/gravel/lines) – `mkgmap` styly pro MTB, ROAD a GRAVEL / GRAVEL Lite
+- [.github/workflows/build-maps.yml](.github/workflows/build-maps.yml) – denní GitHub Actions workflow (`02:00 UTC`) s paralelním buildem, cache a nasazením na web server
 
 ## Licence dat
 
