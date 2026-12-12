@@ -100,6 +100,7 @@ Workflow [.github/workflows/build-maps.yml](.github/workflows/build-maps.yml) b�
 - `WEB_PATH` – cílový adresář na serveru (např. `/var/www/garmin`)
 - `WEB_PORT` *(volitelné)* – SSH port (výchozí `22`)
 - `WEB_KNOWN_HOSTS` *(volitelné)* – veřejný host key serveru (`ssh-keyscan -H <host>`)
+- `WEB_BASE_URL` *(volitelné)* – veřejná URL webu (např. `https://mapy.vasedomena.cz`) pro `canonical`, Open Graph a `sitemap.xml`
 
 Pokud některý ze 4 povinných secretů chybí, krok nasazení na web se bezpečně přeskočí a zůstane jen GitHub Release.
 

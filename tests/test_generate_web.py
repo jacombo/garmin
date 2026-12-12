@@ -156,6 +156,55 @@ class TestCollectAndRenderHtml(unittest.TestCase):
             self.assertFalse((out_dir / ".index.html.tmp").exists())
             content = index_file.read_text(encoding="utf-8")
             self.assertIn("cz_road.img", content)
+            self.assertIn('<meta name="description"', content)
+            self.assertIn('<meta property="og:title"', content)
+            self.assertIn('<meta name="twitter:card"', content)
+            self.assertIn('<link rel="icon"', content)
+            self.assertIn('application/ld+json', content)
+            self.assertTrue((out_dir / "robots.txt").is_file())
+            self.assertEqual((out_dir / "robots.txt").read_text(encoding="utf-8"), "User-agent: *\nAllow: /\n")
+            self.assertFalse((out_dir / "sitemap.xml").exists())
+
+    def test_seo_canonical_json_ld_and_sitemap_with_base_url(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cfg_path = tmp_path / "regions.json"
+            out_dir = tmp_path / "output"
+            cfg_path.write_text(json.dumps(self.regions_cfg), encoding="utf-8")
+            out_dir.mkdir()
+            (out_dir / "cz_gravel.img").write_bytes(b"g" * 2048)
+
+            with patch.object(
+                sys,
+                "argv",
+                [
+                    "generate_web.py",
+                    "--config", str(cfg_path),
+                    "--output-dir", str(out_dir),
+                    "--regions", "cz",
+                    "--base-url", "https://mapy.example.cz/",
+                ],
+            ):
+                rc = generate_web.main()
+
+            self.assertEqual(rc, 0)
+            html_text = (out_dir / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<link rel="canonical" href="https://mapy.example.cz/">', html_text)
+            self.assertIn('<meta property="og:url" content="https://mapy.example.cz/">', html_text)
+
+            start = html_text.index('<script type="application/ld+json">') + len('<script type="application/ld+json">')
+            end = html_text.index("</script>", start)
+            ld = json.loads(html_text[start:end].replace("<\\/", "</"))
+            self.assertEqual(ld["@type"], "DataCatalog")
+            self.assertEqual(ld["url"], "https://mapy.example.cz/")
+            self.assertEqual(len(ld["dataset"]), 1)
+            self.assertEqual(ld["dataset"][0]["distribution"][0]["contentUrl"], "https://mapy.example.cz/cz_gravel.img")
+
+            robots = (out_dir / "robots.txt").read_text(encoding="utf-8")
+            self.assertIn("Sitemap: https://mapy.example.cz/sitemap.xml", robots)
+            sitemap = (out_dir / "sitemap.xml").read_text(encoding="utf-8")
+            self.assertIn("<loc>https://mapy.example.cz/</loc>", sitemap)
+            self.assertIn("<changefreq>daily</changefreq>", sitemap)
 
 
 if __name__ == "__main__":

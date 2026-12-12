@@ -7,11 +7,18 @@ import argparse
 import html
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_CONFIG = Path("/app/config/regions.json")
 DEFAULT_OUTPUT = Path("/output")
+FAVICON_DATA_URI = (
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E"
+    "%3Crect width='64' height='64' rx='14' fill='%23171f1a'/%3E"
+    "%3Cpath d='M12 46 L26 22 L38 36 L46 26 L52 46 Z' fill='%233fb950'/%3E"
+    "%3Cpath d='M12 48 Q32 34 52 20' stroke='%23ec49c7' stroke-width='4' fill='none'/%3E"
+    "%3C/svg%3E"
+)
 
 
 def format_size(size_bytes: int) -> str:
@@ -28,11 +35,14 @@ def _file_info(path: Path) -> dict | None:
     if not path.is_file() or path.stat().st_size == 0:
         return None
     stat = path.stat()
+    dt = datetime.fromtimestamp(stat.st_mtime)
     return {
         "filename": path.name,
         "size": format_size(stat.st_size),
+        "size_bytes": stat.st_size,
         "mtime": stat.st_mtime,
-        "date_str": datetime.fromtimestamp(stat.st_mtime).strftime("%d.%m.%Y %H:%M"),
+        "date_str": dt.strftime("%d.%m.%Y %H:%M"),
+        "iso_date": dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
 
 
@@ -81,7 +91,10 @@ def collect_regions(
         if not mtimes:
             continue
 
-        latest_str = datetime.fromtimestamp(max(mtimes)).strftime("%d.%m.%Y %H:%M")
+        max_mtime = max(mtimes)
+        latest_dt = datetime.fromtimestamp(max_mtime)
+        latest_str = latest_dt.strftime("%d.%m.%Y %H:%M")
+        latest_iso = latest_dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
         items.append({
             "key": key,
@@ -91,6 +104,7 @@ def collect_regions(
             "multi_source": len(cfg.get("geofabrik_sources") or []) > 1,
             **files,
             "updated": latest_str,
+            "updated_iso": latest_iso,
         })
     return items
 
@@ -104,7 +118,10 @@ def _render_region_card(reg: dict) -> str:
     badges.append('<span class="badge">DEM + vrstevnice</span>')
     badges.append('<span class="badge">Odbočky + povrch</span>')
 
-    status_html = f'<span class="updated">Aktualizováno: {html.escape(reg["updated"])}</span>'
+    status_html = (
+        f'<span class="updated">Aktualizováno: '
+        f'<time datetime="{html.escape(reg["updated_iso"])}">{html.escape(reg["updated"])}</time></span>'
+    )
 
     def btn(info: dict | None, label: str, cls: str) -> str | None:
         if not info:
@@ -136,15 +153,106 @@ def _render_region_card(reg: dict) -> str:
     </article>"""
 
 
+def resolve_base_url(base_url: str | None = None) -> str | None:
+    raw = base_url if base_url is not None else os.environ.get("WEB_BASE_URL", "")
+    cleaned = raw.strip().rstrip("/")
+    return cleaned or None
+
+
+def _build_json_ld(
+    regions: list[dict],
+    base_url: str | None,
+    page_title: str,
+    page_desc: str,
+    generated_iso: str,
+) -> str:
+    datasets = []
+    for reg in regions:
+        distributions = []
+        for var, img_label, bc_label, _ in VARIANT_UI:
+            for suffix, label, fmt in (
+                (f"{var}_img", img_label, "application/octet-stream"),
+                (f"{var}_bc", bc_label, "application/zip"),
+            ):
+                info = reg.get(suffix)
+                if not info:
+                    continue
+                fn = info["filename"]
+                content_url = f"{base_url}/{fn}" if base_url else fn
+                distributions.append({
+                    "@type": "DataDownload",
+                    "name": f"{reg['name']} – {label}",
+                    "encodingFormat": fmt,
+                    "contentUrl": content_url,
+                    "contentSize": str(info.get("size_bytes", "")),
+                })
+        datasets.append({
+            "@type": "Dataset",
+            "name": f"{reg['display_name']} ({reg['key'].upper()})",
+            "description": (
+                f"Cyklistická mapa pro Garmin Edge a BaseCamp ({reg['name']}) s vrstevnicemi, "
+                "povrchy cest a cyklotrasami z OpenStreetMap."
+            ),
+            "inLanguage": "cs",
+            "license": "https://opendatacommons.org/licenses/odbl/",
+            "dateModified": reg["updated_iso"],
+            "distribution": distributions,
+        })
+
+    payload: dict = {
+        "@context": "https://schema.org",
+        "@type": "DataCatalog",
+        "name": page_title,
+        "description": page_desc,
+        "inLanguage": "cs",
+        "license": "https://opendatacommons.org/licenses/odbl/",
+        "dateModified": generated_iso,
+        "dataset": datasets,
+    }
+    if base_url:
+        payload["url"] = f"{base_url}/"
+    return (
+        json.dumps(payload, ensure_ascii=False)
+        .replace("&", "\\u0026")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+    )
+
+
 def build_html(
     regions_cfg: dict,
     output_dir: Path,
     regions_filter: str | list[str] | None = None,
+    base_url: str | None = None,
 ) -> str:
     allowed = resolve_allowed_regions(regions_filter)
     regions = collect_regions(regions_cfg, output_dir, allowed_regions=allowed)
-    generated_at = datetime.now().strftime("%d.%m.%Y %H:%M")
+    now_local = datetime.now()
+    generated_at = now_local.strftime("%d.%m.%Y %H:%M")
+    generated_iso = now_local.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     update_schedule = os.environ.get("WEB_UPDATE_TEXT", "denně v 02:00 UTC")
+    resolved_base_url = resolve_base_url(base_url)
+
+    region_names = ", ".join(r["name"] for r in regions)
+    page_title = "Cyklo mapy pro Garmin Edge & BaseCamp – MTB, ROAD, GRAVEL"
+    if region_names:
+        page_desc = (
+            f"Aktuální cyklistické mapy pro Garmin Edge a BaseCamp ({region_names}) "
+            "ve variantách MTB, ROAD, GRAVEL a Lite. Cyklotrasy, vrstevnice, DEM a povrchy cest z OpenStreetMap."
+        )
+    else:
+        page_desc = (
+            "Minimalistické cyklistické mapy pro Garmin Edge a BaseCamp ve variantách MTB, ROAD, GRAVEL a Lite. "
+            "Cyklotrasy, vrstevnice, DEM a hlášení povrchu cest z OpenStreetMap."
+        )
+    canonical_tags = ""
+    og_url_tag = ""
+    if resolved_base_url:
+        canonical_url = html.escape(f"{resolved_base_url}/")
+        canonical_tags = f'  <link rel="canonical" href="{canonical_url}">\n'
+        og_url_tag = f'  <meta property="og:url" content="{canonical_url}">\n'
+
+    json_ld = _build_json_ld(regions, resolved_base_url, page_title, page_desc, generated_iso)
 
     if regions:
         cards_html = "\n".join(_render_region_card(r) for r in regions)
@@ -161,7 +269,21 @@ def build_html(
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cyklo – Mapové podklady pro Garmin Edge</title>
+  <title>{html.escape(page_title)}</title>
+  <meta name="description" content="{html.escape(page_desc)}">
+  <meta name="keywords" content="Garmin Edge mapy, OSM mapy Garmin, cyklomapy Garmin, MTB mapa, gravel mapa, BaseCamp mapy, turistické trasy Garmin, OpenStreetMap, vrstevnice Garmin">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#0f1411">
+{canonical_tags}  <meta property="og:type" content="website">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:site_name" content="Cyklo Mapy">
+  <meta property="og:title" content="{html.escape(page_title)}">
+  <meta property="og:description" content="{html.escape(page_desc)}">
+{og_url_tag}  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="{html.escape(page_title)}">
+  <meta name="twitter:description" content="{html.escape(page_desc)}">
+  <link rel="icon" type="image/svg+xml" href="{FAVICON_DATA_URI}">
+  <script type="application/ld+json">{json_ld}</script>
   <style>
     :root {{
       --bg: #0f1411;
@@ -497,20 +619,21 @@ def build_html(
       </p>
       <div class="stats">
         <span>Dostupné regiony: <strong>{len(regions)}</strong></span>
-        <span>Stránka vygenerována: <strong>{html.escape(generated_at)}</strong></span>
+        <span>Stránka vygenerována: <strong><time datetime="{html.escape(generated_iso)}">{html.escape(generated_at)}</time></strong></span>
         <span>Aktualizace: <strong>{html.escape(update_schedule)}</strong></span>
       </div>
     </header>
 
-    <div class="toolbar">
-      <h2>Stáhnout mapy</h2>
-    </div>
+    <main>
+      <div class="toolbar">
+        <h2>Stáhnout mapy</h2>
+      </div>
 
-    <section class="grid" id="cards">
-      {cards_html}
-    </section>
+      <section class="grid" id="cards" aria-label="Dostupné mapy ke stažení">
+        {cards_html}
+      </section>
 
-    <section class="two-col">
+      <section class="two-col" aria-label="Návod a přehled variant">
       <div class="panel">
         <h2>Jak nahrát mapu do Garminu</h2>
         <ol>
@@ -532,7 +655,7 @@ def build_html(
       </div>
     </section>
 
-    <section class="panel">
+    <section class="panel" aria-label="Legenda mapy">
       <h2>Legenda mapy</h2>
       <div class="legend-grid">
         <div class="leg-item"><span class="swatch swatch-line l-cycle"></span><span>Cyklotrasa (všechny varianty)</span></div>
@@ -556,6 +679,7 @@ def build_html(
         <div class="leg-item"><span class="swatch p-build"></span><span>Zástavba a budovy</span></div>
       </div>
     </section>
+    </main>
 
     <footer>
       Mapová data © přispěvatelé OpenStreetMap (ODbL) • Výšková data Copernicus DEM GLO-30 / Sonny LiDAR DTM (CC BY 4.0)
@@ -566,18 +690,44 @@ def build_html(
 """
 
 
+def _write_atomic(target: Path, content: str) -> Path:
+    tmp = target.with_name(f".{target.name}.tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.replace(target)
+    return target
+
+
 def write_sharing_page(
     config_path: Path = DEFAULT_CONFIG,
     output_dir: Path = DEFAULT_OUTPUT,
     regions: str | list[str] | None = None,
+    base_url: str | None = None,
 ) -> Path:
     regions_cfg = json.loads(config_path.read_text(encoding="utf-8"))
     output_dir.mkdir(parents=True, exist_ok=True)
-    html_text = build_html(regions_cfg, output_dir, regions_filter=regions)
-    target = output_dir / "index.html"
-    tmp = output_dir / ".index.html.tmp"
-    tmp.write_text(html_text, encoding="utf-8")
-    tmp.replace(target)
+    resolved_base_url = resolve_base_url(base_url)
+
+    html_text = build_html(regions_cfg, output_dir, regions_filter=regions, base_url=resolved_base_url)
+    target = _write_atomic(output_dir / "index.html", html_text)
+
+    robots_lines = ["User-agent: *", "Allow: /"]
+    if resolved_base_url:
+        robots_lines.append(f"Sitemap: {resolved_base_url}/sitemap.xml")
+        today_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        sitemap_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            "  <url>\n"
+            f"    <loc>{html.escape(resolved_base_url)}/</loc>\n"
+            f"    <lastmod>{today_iso}</lastmod>\n"
+            "    <changefreq>daily</changefreq>\n"
+            "    <priority>1.0</priority>\n"
+            "  </url>\n"
+            "</urlset>\n"
+        )
+        _write_atomic(output_dir / "sitemap.xml", sitemap_xml)
+    _write_atomic(output_dir / "robots.txt", "\n".join(robots_lines) + "\n")
+
     print(f"[web] Updated sharing page: {target}")
     return target
 
@@ -591,8 +741,18 @@ def main() -> int:
         default=None,
         help="Comma-separated region keys or 'all' (default: $WEB_REGIONS / $SCHEDULE_REGIONS / cz)",
     )
+    parser.add_argument(
+        "--base-url",
+        default=None,
+        help="Public base URL for canonical, Open Graph, and sitemap.xml (default: $WEB_BASE_URL)",
+    )
     args = parser.parse_args()
-    write_sharing_page(config_path=args.config, output_dir=args.output_dir, regions=args.regions)
+    write_sharing_page(
+        config_path=args.config,
+        output_dir=args.output_dir,
+        regions=args.regions,
+        base_url=args.base_url,
+    )
     return 0
 
 
