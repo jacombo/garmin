@@ -6,7 +6,7 @@ on:
       regions:
         description: "Regiony oddělené čárkou (např. cz,sk)"
         required: false
-        default: "cz,sk"
+        default: "cz"
         type: string
       variant:
         description: "Varianta map"
