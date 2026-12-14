@@ -177,9 +177,12 @@ class TestHgtPreparation(unittest.TestCase):
                 (50, 16, "N50E016"),
             ]
 
+            requested_urls: list[str] = []
+
             def fake_get(url: str, stream: bool = True, timeout: int = 120) -> MagicMock:
+                requested_urls.append(url)
                 resp = MagicMock()
-                if "E_016" in url:
+                if "E016_00_DEM" in url:
                     resp.status_code = 404
                     return resp
                 resp.status_code = 200
@@ -195,6 +198,7 @@ class TestHgtPreparation(unittest.TestCase):
                 result = geo_utils.ensure_hgt_files(tiles, hgt_dir, dem_res=1)
 
             self.assertEqual(get_mock.call_count, 2)
+            self.assertIn("Copernicus_DSM_COG_10_N50_00_E015_00_DEM.tif", requested_urls[0])
             self.assertEqual([p.name for p in result], ["N50E014.hgt", "N50E015.hgt"])
             self.assertFalse((hgt_dir / "N50E015.hgt.aux.xml").exists())
 

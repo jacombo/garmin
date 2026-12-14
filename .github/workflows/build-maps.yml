@@ -140,10 +140,10 @@ jobs:
           path: |
             data/hgt
             data/contours
-          key: garmin-dem-${{ matrix.region }}-${{ hashFiles('config/regions.json') }}
+          key: garmin-dem-v2-${{ matrix.region }}-${{ hashFiles('config/regions.json', 'scripts/geo_utils.py') }}
           restore-keys: |
-            garmin-dem-${{ matrix.region }}-
-            garmin-dem-
+            garmin-dem-v2-${{ matrix.region }}-
+            garmin-dem-v2-
 
       - name: Cache bounds-latest.zip (volitelné, týdenní rotace)
         if: needs.prepare-image.outputs.with_bounds == 'true'

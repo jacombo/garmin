@@ -17,8 +17,8 @@ from shapely.ops import transform, unary_union
 
 COPERNICUS_URL_TMPL = (
     "https://copernicus-dem-30m.s3.amazonaws.com/"
-    "Copernicus_DSM_COG_10_{ns}_{lat:02d}_00_{ew}_{lon:03d}_00_DEM/"
-    "Copernicus_DSM_COG_10_{ns}_{lat:02d}_00_{ew}_{lon:03d}_00_DEM.tif"
+    "Copernicus_DSM_COG_10_{ns}{lat:02d}_00_{ew}{lon:03d}_00_DEM/"
+    "Copernicus_DSM_COG_10_{ns}{lat:02d}_00_{ew}{lon:03d}_00_DEM.tif"
 )
 
 
