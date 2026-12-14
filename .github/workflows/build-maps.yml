@@ -28,6 +28,11 @@ on:
         required: false
         default: true
         type: boolean
+      basecamp:
+        description: "Vygenerovat i BaseCamp .gmap.zip archivy"
+        required: false
+        default: true
+        type: boolean
   schedule:
     - cron: "0 2 * * *" # Každý den ve 02:00 UTC
 
@@ -46,6 +51,7 @@ jobs:
       regions_json: ${{ steps.regions.outputs.matrix }}
       variant: ${{ steps.params.outputs.variant }}
       with_bounds: ${{ steps.params.outputs.with_bounds }}
+      basecamp: ${{ steps.params.outputs.basecamp }}
       week_key: ${{ steps.params.outputs.week_key }}
     steps:
       - name: Checkout repozitáře
@@ -63,11 +69,12 @@ jobs:
         env:
           INPUT_REGIONS: ${{ inputs.regions }}
 
-      - name: Nastavit variantu, bounds a týdenní cache klíč
+      - name: Nastavit variantu, bounds, basecamp a týdenní cache klíč
         id: params
         run: |
           echo "variant=${{ inputs.variant || 'all' }}" >> "$GITHUB_OUTPUT"
           echo "with_bounds=${{ inputs.with_bounds == true }}" >> "$GITHUB_OUTPUT"
+          echo "basecamp=${{ github.event_name != 'workflow_dispatch' || inputs.basecamp == true }}" >> "$GITHUB_OUTPUT"
           echo "week_key=$(date -u +%Y-W%V)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
@@ -150,8 +157,11 @@ jobs:
       - name: Vygenerovat mapy (${{ matrix.region }})
         run: |
           EXTRA_FLAGS=""
+          if [ "${{ needs.prepare-image.outputs.basecamp }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --basecamp"
+          fi
           if [ "${{ needs.prepare-image.outputs.with_bounds }}" = "true" ]; then
-            EXTRA_FLAGS="--with-bounds"
+            EXTRA_FLAGS="$EXTRA_FLAGS --with-bounds"
           fi
           docker run --rm \
             -e JAVA_XMX=8G \
@@ -161,7 +171,6 @@ jobs:
             garmin-cyklo:latest \
             --region "${{ matrix.region }}" \
             --variant "${{ needs.prepare-image.outputs.variant }}" \
-            --basecamp \
             --low-disk \
             $EXTRA_FLAGS
 
