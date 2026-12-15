@@ -240,3 +240,121 @@ def write_og_png(path: Path) -> Path:
     tmp.write_bytes(data)
     tmp.replace(path)
     return path
+
+
+def _point_in_polygon(x: float, y: float, poly: list[tuple[float, float]]) -> bool:
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 > y) != (y2 > y):
+            x_intersect = (x2 - x1) * (y - y1) / (y2 - y1) + x1
+            if x < x_intersect:
+                inside = not inside
+    return inside
+
+
+def _dist_to_quad_bezier(
+    x: float,
+    y: float,
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+    steps: int = 32,
+) -> float:
+    min_d2 = float("inf")
+    prev_x, prev_y = p0
+    for i in range(1, steps + 1):
+        t = i / steps
+        mt = 1.0 - t
+        cx = mt * mt * p0[0] + 2 * mt * t * p1[0] + t * t * p2[0]
+        cy = mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1]
+        vx, vy = cx - prev_x, cy - prev_y
+        wx, wy = x - prev_x, y - prev_y
+        seg_len2 = vx * vx + vy * vy
+        proj = 0.0 if seg_len2 == 0.0 else max(0.0, min(1.0, (wx * vx + wy * vy) / seg_len2))
+        dx = x - (prev_x + proj * vx)
+        dy = y - (prev_y + proj * vy)
+        d2 = dx * dx + dy * dy
+        if d2 < min_d2:
+            min_d2 = d2
+        prev_x, prev_y = cx, cy
+    return math.sqrt(min_d2)
+
+
+def _render_favicon_png_bytes(size: int) -> bytes:
+    """Render an RGBA PNG favicon matching the SVG motif (dark card, green ridge, magenta trail)."""
+    mountain = [(12.0, 46.0), (26.0, 22.0), (38.0, 36.0), (46.0, 26.0), (52.0, 46.0)]
+    bg = (23, 31, 26)
+    green = (63, 185, 80)
+    magenta = (236, 73, 199)
+    half = 32.0
+    box_half = half - 14.0  # rx=14 on 64x64 viewBox
+
+    raw = bytearray((size * 4 + 1) * size)
+    for py in range(size):
+        row_off = py * (size * 4 + 1)
+        raw[row_off] = 0
+        for px in range(size):
+            r_sum = g_sum = b_sum = a_sum = 0
+            # 2x2 subpixel supersampling for smooth rounded corners and edges
+            for sy in (0.25, 0.75):
+                for sx in (0.25, 0.75):
+                    vx = ((px + sx) / size) * 64.0
+                    vy = ((py + sy) / size) * 64.0
+                    qx = max(abs(vx - half) - box_half, 0.0)
+                    qy = max(abs(vy - half) - box_half, 0.0)
+                    if math.hypot(qx, qy) > 14.0:
+                        continue
+                    a_sum += 255
+                    if _dist_to_quad_bezier(vx, vy, (12.0, 48.0), (32.0, 34.0), (52.0, 20.0)) <= 2.3:
+                        col = magenta
+                    elif _point_in_polygon(vx, vy, mountain):
+                        col = green
+                    else:
+                        col = bg
+                    r_sum += col[0]
+                    g_sum += col[1]
+                    b_sum += col[2]
+            pix_off = row_off + 1 + px * 4
+            if a_sum == 0:
+                raw[pix_off : pix_off + 4] = b"\x00\x00\x00\x00"
+            else:
+                # Blend covered subpixels evenly
+                alpha = a_sum // 4
+                samples_hit = a_sum // 255
+                raw[pix_off] = r_sum // samples_hit
+                raw[pix_off + 1] = g_sum // samples_hit
+                raw[pix_off + 2] = b_sum // samples_hit
+                raw[pix_off + 3] = alpha
+
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    idat = zlib.compress(bytes(raw), level=9)
+    return b"".join([
+        b"\x89PNG\r\n\x1a\n",
+        _png_chunk(b"IHDR", ihdr),
+        _png_chunk(b"IDAT", idat),
+        _png_chunk(b"IEND", b""),
+    ])
+
+
+def render_favicon_ico_bytes(sizes: tuple[int, ...] = (16, 32, 48)) -> bytes:
+    """Build a multi-resolution ICO file wrapping RGBA PNG icons."""
+    pngs = [(sz, _render_favicon_png_bytes(sz)) for sz in sizes]
+    header = struct.pack("<HHH", 0, 1, len(pngs))
+    offset = 6 + 16 * len(pngs)
+    entries = []
+    for sz, data in pngs:
+        dim = sz if sz < 256 else 0
+        entries.append(struct.pack("<BBBBHHII", dim, dim, 0, 0, 1, 32, len(data), offset))
+        offset += len(data)
+    return header + b"".join(entries) + b"".join(data for _, data in pngs)
+
+
+def write_favicon_ico(path: Path) -> Path:
+    data = render_favicon_ico_bytes()
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_bytes(data)
+    tmp.replace(path)
+    return path

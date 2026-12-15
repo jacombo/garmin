@@ -162,7 +162,13 @@ class TestCollectAndRenderHtml(unittest.TestCase):
             self.assertIn('<meta name="description"', content)
             self.assertIn('<meta property="og:title"', content)
             self.assertIn('<meta name="twitter:card"', content)
-            self.assertIn('<link rel="icon"', content)
+            self.assertIn('<link rel="icon" href="favicon.ico" sizes="any">', content)
+            self.assertIn('<link rel="icon" type="image/svg+xml"', content)
+            favicon_ico = out_dir / "favicon.ico"
+            self.assertTrue(favicon_ico.is_file())
+            ico_bytes = favicon_ico.read_bytes()
+            self.assertTrue(ico_bytes.startswith(b"\x00\x00\x01\x00\x03\x00"))
+            self.assertIn(b"\x89PNG\r\n\x1a\n", ico_bytes)
             self.assertIn('application/ld+json', content)
             for shot_name in ("mtb.png", "mtb_lite.png", "road.png", "road_lite.png", "gravel.png", "gravel_lite.png"):
                 self.assertTrue((out_dir / "screenshots" / shot_name).is_file())

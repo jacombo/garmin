@@ -285,6 +285,7 @@ jobs:
               --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
               -e "ssh $SSH_OPTS" \
               --include="index.html" \
+              --include="favicon.ico" \
               --include="og-image.png" \
               --include="robots.txt" \
               --include="sitemap.xml" \
@@ -297,7 +298,7 @@ jobs:
           else
             echo "::notice::Na cílovém serveru není rsync – používám atomický přenos přes scp."
             shopt -s nullglob
-            FILES=(release-files/index.html release-files/og-image.png release-files/robots.txt release-files/sitemap.xml release-files/*.img release-files/*_basecamp.zip)
+            FILES=(release-files/index.html release-files/favicon.ico release-files/og-image.png release-files/robots.txt release-files/sitemap.xml release-files/*.img release-files/*_basecamp.zip)
             SHOT_FILES=(release-files/screenshots/*.png)
             STAGE_DIR="${WEB_PATH%/}/.upload_tmp_${GITHUB_RUN_ID:-$$}"
             ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "rm -rf '$STAGE_DIR' && mkdir -p '$STAGE_DIR'"

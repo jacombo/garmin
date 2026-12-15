@@ -11,7 +11,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
-from og_image import write_og_png
+from og_image import write_favicon_ico, write_og_png
 
 DEFAULT_CONFIG = Path("/app/config/regions.json")
 DEFAULT_OUTPUT = Path("/output")
@@ -429,6 +429,7 @@ def build_html(
   <meta name="twitter:description" content="{html.escape(page_desc)}">
   <meta name="twitter:image" content="{og_image_esc}">
   <meta name="twitter:image:alt" content="{og_image_alt}">
+  <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" type="image/svg+xml" href="{FAVICON_DATA_URI}">
   <link rel="apple-touch-icon" href="og-image.png">
   <script type="application/ld+json">{json_ld}</script>
@@ -952,6 +953,7 @@ def write_sharing_page(
     )
     target = _write_atomic(output_dir / "index.html", html_text)
     write_og_png(output_dir / "og-image.png")
+    write_favicon_ico(output_dir / "favicon.ico")
 
     robots_lines = ["User-agent: *", "Allow: /"]
     if resolved_base_url:
