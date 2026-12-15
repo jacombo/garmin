@@ -62,7 +62,7 @@ jobs:
         shell: python3 {0}
         run: |
           import json, os
-          raw = os.environ.get("INPUT_REGIONS") or "cz,sk,czsk"
+          raw = os.environ.get("INPUT_REGIONS") or "cz,sk"
           regions = [r.strip().lower() for r in raw.split(",") if r.strip()]
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
               f.write(f"matrix={json.dumps(regions)}\n")
@@ -254,7 +254,7 @@ jobs:
             sudo apt-get update && sudo apt-get install -y --no-install-recommends rsync
           fi
 
-          ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "mkdir -p '$WEB_PATH'"
+          ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "mkdir -p '$WEB_PATH' && rm -rf '$WEB_PATH/.~tmp~' '$WEB_PATH'/.upload_tmp_*"
           if ! ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "command -v rsync >/dev/null 2>&1"; then
             echo "::notice::Na cílovém serveru chybí rsync – pokouším se jej nainstalovat..."
             ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" '
@@ -281,7 +281,7 @@ jobs:
           fi
 
           if ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "command -v rsync >/dev/null 2>&1"; then
-            rsync -avz --partial --delay-updates \
+            rsync -avz \
               --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
               -e "ssh $SSH_OPTS" \
               --include="index.html" \
