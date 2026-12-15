@@ -185,7 +185,7 @@ def _render_region_card(reg: dict) -> str:
         return (
             f'<a class="btn {cls}" href="{fn}" download>'
             f'<span class="btn-title">{html.escape(label)}</span>'
-            f'<span class="btn-meta">{html.escape(info["size"])}</span>'
+            f'<span class="btn-meta">{fn} • {html.escape(info["size"])}</span>'
             f"</a>"
         )
 
@@ -602,6 +602,7 @@ def build_html(
     .btn {{
       display: flex;
       flex-direction: column;
+      min-width: 0;
       padding: 9px 12px;
       border-radius: 10px;
       text-decoration: none;
@@ -618,6 +619,7 @@ def build_html(
     .btn-meta {{
       font-size: 0.75rem;
       opacity: 0.82;
+      overflow-wrap: anywhere;
     }}
     .btn-mtb {{
       background: var(--mtb-bg);
