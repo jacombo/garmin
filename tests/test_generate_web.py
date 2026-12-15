@@ -133,6 +133,7 @@ class TestCollectAndRenderHtml(unittest.TestCase):
             self.assertIn('href="at_road_lite.img"', populated)
             self.assertIn("Rakousko &amp; &lt;Test&gt;", populated)
             self.assertNotIn("Rakousko & <Test>", populated)
+            self.assertIn('href="https://github.com/jacombo/garmin/discussions/1"', populated)
 
     def test_write_sharing_page_and_cli_main(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

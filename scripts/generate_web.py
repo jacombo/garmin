@@ -614,6 +614,14 @@ def build_html(
     .p-field {{ background: #ffff6a; }}
     .p-water {{ background: #55a4e0; }}
     .p-build {{ background: #d5d5d5; }}
+    a:not(.btn) {{
+      color: var(--mtb);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }}
+    a:not(.btn):hover {{
+      color: #b7f5be;
+    }}
     footer {{
       text-align: center;
       color: var(--muted);
@@ -642,6 +650,7 @@ def build_html(
         <span>Dostupné regiony: <strong>{len(regions)}</strong></span>
         <span>Stránka vygenerována: <strong><time datetime="{html.escape(generated_iso)}">{html.escape(generated_at)}</time></strong></span>
         <span>Aktualizace: <strong>{html.escape(update_schedule)}</strong></span>
+        <span>Diskuze &amp; dotazy: <a href="https://github.com/jacombo/garmin/discussions/1" target="_blank" rel="noopener noreferrer">GitHub Discussions</a></span>
       </div>
     </header>
 
@@ -703,7 +712,7 @@ def build_html(
     </main>
 
     <footer>
-      Mapová data © přispěvatelé OpenStreetMap (ODbL) • Výšková data Copernicus DEM GLO-30 / Sonny LiDAR DTM (CC BY 4.0)
+      Mapová data © přispěvatelé OpenStreetMap (ODbL) • Výšková data Copernicus DEM GLO-30 / Sonny LiDAR DTM (CC BY 4.0) • <a href="https://github.com/jacombo/garmin/discussions/1" target="_blank" rel="noopener noreferrer">Diskuze &amp; zpětná vazba</a>
     </footer>
   </div>
 </body>
