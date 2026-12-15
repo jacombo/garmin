@@ -221,6 +221,14 @@ def _build_json_ld(
     page_desc: str,
     generated_iso: str,
 ) -> str:
+    creator: dict = {
+        "@type": "Organization",
+        "name": "Garmin Cyklo",
+        "url": f"{base_url}/" if base_url else "https://github.com/jacombo/garmin",
+    }
+    if base_url:
+        creator["sameAs"] = "https://github.com/jacombo/garmin"
+
     datasets = []
     for reg in regions:
         distributions = []
@@ -250,6 +258,8 @@ def _build_json_ld(
             ),
             "inLanguage": "cs",
             "license": "https://opendatacommons.org/licenses/odbl/",
+            "isAccessibleForFree": True,
+            "creator": creator,
             "dateModified": reg["updated_iso"],
             "distribution": distributions,
         })
@@ -261,6 +271,7 @@ def _build_json_ld(
         "description": page_desc,
         "inLanguage": "cs",
         "license": "https://opendatacommons.org/licenses/odbl/",
+        "creator": creator,
         "dateModified": generated_iso,
         "dataset": datasets,
     }

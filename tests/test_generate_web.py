@@ -218,7 +218,12 @@ class TestCollectAndRenderHtml(unittest.TestCase):
             ld = json.loads(html_text[start:end].replace("<\\/", "</"))
             self.assertEqual(ld["@type"], "DataCatalog")
             self.assertEqual(ld["url"], "https://mapy.example.cz/")
+            self.assertEqual(ld["creator"]["@type"], "Organization")
+            self.assertEqual(ld["creator"]["name"], "Garmin Cyklo")
+            self.assertEqual(ld["creator"]["url"], "https://mapy.example.cz/")
             self.assertEqual(len(ld["dataset"]), 1)
+            self.assertTrue(ld["dataset"][0]["isAccessibleForFree"])
+            self.assertEqual(ld["dataset"][0]["creator"], ld["creator"])
             self.assertEqual(ld["dataset"][0]["distribution"][0]["contentUrl"], "https://mapy.example.cz/cz_gravel.img")
 
             robots = (out_dir / "robots.txt").read_text(encoding="utf-8")
