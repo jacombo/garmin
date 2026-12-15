@@ -49,6 +49,7 @@ WORKDIR /app
 COPY config/ /app/config/
 COPY scripts/ /app/scripts/
 COPY styles/ /app/styles/
+COPY screenshots/ /app/screenshots/
 
 # Validate mkgmap styles and TYP generation at build time
 RUN java -jar /opt/mkgmap/mkgmap.jar --style-file=/app/styles/mtb --check-styles \

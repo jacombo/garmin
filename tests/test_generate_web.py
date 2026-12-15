@@ -162,6 +162,10 @@ class TestCollectAndRenderHtml(unittest.TestCase):
             self.assertIn('<meta name="twitter:card"', content)
             self.assertIn('<link rel="icon"', content)
             self.assertIn('application/ld+json', content)
+            for shot_name in ("mtb.png", "mtb_lite.png", "road.png", "road_lite.png", "gravel.png", "gravel_lite.png"):
+                self.assertTrue((out_dir / "screenshots" / shot_name).is_file())
+                self.assertFalse((out_dir / "screenshots" / f".{shot_name}.tmp").exists())
+                self.assertIn(f'src="screenshots/{shot_name}"', content)
             self.assertTrue((out_dir / "robots.txt").is_file())
             self.assertEqual((out_dir / "robots.txt").read_text(encoding="utf-8"), "User-agent: *\nAllow: /\n")
             self.assertFalse((out_dir / "sitemap.xml").exists())

@@ -288,6 +288,8 @@ jobs:
               --include="og-image.png" \
               --include="robots.txt" \
               --include="sitemap.xml" \
+              --include="screenshots/" \
+              --include="screenshots/*.png" \
               --include="*.img" \
               --include="*_basecamp.zip" \
               --exclude="*" \
@@ -296,11 +298,20 @@ jobs:
             echo "::notice::Na cílovém serveru není rsync – používám atomický přenos přes scp."
             shopt -s nullglob
             FILES=(release-files/index.html release-files/og-image.png release-files/robots.txt release-files/sitemap.xml release-files/*.img release-files/*_basecamp.zip)
+            SHOT_FILES=(release-files/screenshots/*.png)
             STAGE_DIR="${WEB_PATH%/}/.upload_tmp_${GITHUB_RUN_ID:-$$}"
             ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "rm -rf '$STAGE_DIR' && mkdir -p '$STAGE_DIR'"
             if ! scp $SSH_OPTS "${FILES[@]}" "$WEB_USER@$WEB_HOST:$STAGE_DIR/"; then
               ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "rm -rf '$STAGE_DIR'" || true
               exit 1
+            fi
+            if [ "${#SHOT_FILES[@]}" -gt 0 ]; then
+              ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "mkdir -p '$STAGE_DIR/screenshots' '$WEB_PATH/screenshots'"
+              if ! scp $SSH_OPTS "${SHOT_FILES[@]}" "$WEB_USER@$WEB_HOST:$STAGE_DIR/screenshots/"; then
+                ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "rm -rf '$STAGE_DIR'" || true
+                exit 1
+              fi
+              ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "chmod 0644 '$STAGE_DIR'/screenshots/* && mv -f '$STAGE_DIR'/screenshots/* '$WEB_PATH/screenshots/' && rmdir '$STAGE_DIR/screenshots'"
             fi
             ssh $SSH_OPTS "$WEB_USER@$WEB_HOST" "chmod 0644 '$STAGE_DIR'/* && mv -f '$STAGE_DIR'/* '$WEB_PATH/' && rmdir '$STAGE_DIR'"
           fi

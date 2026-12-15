@@ -7,6 +7,7 @@ import argparse
 import html
 import json
 import os
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,6 +15,58 @@ from og_image import write_og_png
 
 DEFAULT_CONFIG = Path("/app/config/regions.json")
 DEFAULT_OUTPUT = Path("/output")
+DEFAULT_SCREENSHOTS = Path(__file__).resolve().parent.parent / "screenshots"
+
+SCREENSHOT_SPECS = (
+    (
+        "mtb.png",
+        "MTB",
+        "S DEM",
+        "badge-mtb",
+        "Cyklotrasy, turistické značky KČT, výrazné pěšiny, pole, vrstevnice a stínování terénu (DEM).",
+        "Ukázka mapy Garmin Cyklo MTB s vrstevnicemi, DEM stínováním terénu a turistickými trasami",
+    ),
+    (
+        "mtb_lite.png",
+        "MTB Lite",
+        "Lite bez DEM",
+        "badge-lite",
+        "Shodný obsah i styl jako MTB, ale bez stínování terénu pro nejrychlejší vykreslování.",
+        "Ukázka mapy Garmin Cyklo MTB Lite bez DEM stínování terénu",
+    ),
+    (
+        "road.png",
+        "ROAD",
+        "S DEM",
+        "badge-road",
+        "Čistá mapa pro silnici a lehký gravel – cyklotrasy a zpevněné cesty s DEM stínováním terénu.",
+        "Ukázka mapy Garmin Cyklo ROAD s cyklotrasami a DEM stínováním terénu",
+    ),
+    (
+        "road_lite.png",
+        "ROAD Lite",
+        "Lite bez DEM",
+        "badge-lite",
+        "Odlehčená silniční varianta bez stínování terénu pro okamžitou odezvu na Garmin Edge.",
+        "Ukázka mapy Garmin Cyklo ROAD Lite bez DEM stínování terénu",
+    ),
+    (
+        "gravel.png",
+        "GRAVEL",
+        "S DEM",
+        "badge-gravel",
+        "5 stupňů povrchů cest (grade1–5), fázované turistické značky, sedla, přívozy a DEM stínování.",
+        "Ukázka mapy Garmin Cyklo GRAVEL s rozlišením povrchů cest a DEM stínováním",
+    ),
+    (
+        "gravel_lite.png",
+        "GRAVEL Lite",
+        "Lite bez DEM",
+        "badge-lite",
+        "Kompletní gravel styl s povrchy cest grade1–5 bez stínování terénu.",
+        "Ukázka mapy Garmin Cyklo GRAVEL Lite bez DEM stínování terénu",
+    ),
+)
 FAVICON_DATA_URI = (
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E"
     "%3Crect width='64' height='64' rx='14' fill='%23171f1a'/%3E"
@@ -221,11 +274,73 @@ def _build_json_ld(
     )
 
 
+def _collect_available_screenshots(
+    output_dir: Path,
+    screenshots_dir: Path | None,
+) -> list[tuple[str, str, str, str, str, str]]:
+    """Return screenshot specs present in output_dir/screenshots or source screenshots_dir."""
+    available: list[tuple[str, str, str, str, str, str]] = []
+    out_shots = output_dir / "screenshots"
+    for spec in SCREENSHOT_SPECS:
+        fn = spec[0]
+        if (out_shots / fn).is_file() or (screenshots_dir is not None and (screenshots_dir / fn).is_file()):
+            available.append(spec)
+    return available
+
+
+def _sync_screenshots(screenshots_dir: Path | None, target_dir: Path) -> None:
+    """Atomically copy available screenshot PNGs into target_dir."""
+    if screenshots_dir is None or not screenshots_dir.is_dir():
+        return
+    sources = [screenshots_dir / spec[0] for spec in SCREENSHOT_SPECS if (screenshots_dir / spec[0]).is_file()]
+    if not sources:
+        return
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for src in sources:
+        dest = target_dir / src.name
+        tmp = dest.with_name(f".{dest.name}.tmp")
+        shutil.copy2(src, tmp)
+        tmp.replace(dest)
+
+
+def _render_screenshots_section(specs: list[tuple[str, str, str, str, str, str]]) -> str:
+    if not specs:
+        return ""
+    items = []
+    for fn, title, badge_label, badge_cls, desc, alt in specs:
+        src = html.escape(f"screenshots/{fn}")
+        items.append(
+            f'<figure class="shot-card">'
+            f'<div class="shot-head">'
+            f'<strong>{html.escape(title)}</strong>'
+            f'<span class="badge {badge_cls}">{html.escape(badge_label)}</span>'
+            f"</div>"
+            f'<a class="shot-link" href="{src}" target="_blank" rel="noopener noreferrer" title="Otevřít {html.escape(title)} v plném rozlišení">'
+            f'<img src="{src}" alt="{html.escape(alt)}" width="1268" height="866" loading="lazy">'
+            f"</a>"
+            f'<figcaption class="shot-caption">{html.escape(desc)}</figcaption>'
+            f"</figure>"
+        )
+    cards = "\n        ".join(items)
+    return (
+        '    <section class="panel shots-panel" aria-label="Ukázky vykreslení map">\n'
+        '      <div class="shots-header">\n'
+        '        <h2>Ukázky vykreslení map (GPXSee)</h2>\n'
+        '        <span class="updated">Kliknutím otevřete náhled v plném rozlišení</span>\n'
+        "      </div>\n"
+        '      <div class="shots-grid">\n'
+        f"        {cards}\n"
+        "      </div>\n"
+        "    </section>\n"
+    )
+
+
 def build_html(
     regions_cfg: dict,
     output_dir: Path,
     regions_filter: str | list[str] | None = None,
     base_url: str | None = None,
+    screenshots_dir: Path | None = DEFAULT_SCREENSHOTS,
 ) -> str:
     allowed = resolve_allowed_regions(regions_filter)
     regions = collect_regions(regions_cfg, output_dir, allowed_regions=allowed)
@@ -262,6 +377,7 @@ def build_html(
     og_image_esc = html.escape(og_image_url)
     og_image_alt = html.escape("Cyklo mapy pro Garmin Edge a BaseCamp – MTB, ROAD, GRAVEL a Lite")
     json_ld = _build_json_ld(regions, resolved_base_url, page_title, page_desc, generated_iso)
+    screenshots_section = _render_screenshots_section(_collect_available_screenshots(output_dir, screenshots_dir))
 
     if regions:
         cards_html = "\n".join(_render_region_card(r) for r in regions)
@@ -457,6 +573,22 @@ def build_html(
       color: var(--accent);
       background: rgba(254, 202, 118, 0.12);
     }}
+    .badge-mtb {{
+      color: #b7f5be;
+      background: var(--mtb-bg);
+    }}
+    .badge-road {{
+      color: #fbd0f1;
+      background: var(--road-bg);
+    }}
+    .badge-gravel {{
+      color: #fde1b4;
+      background: rgba(224, 159, 62, 0.15);
+    }}
+    .badge-lite {{
+      color: #bae6fd;
+      background: rgba(56, 189, 248, 0.14);
+    }}
     .updated {{
       font-size: 0.76rem;
       color: var(--muted);
@@ -614,12 +746,71 @@ def build_html(
     .p-field {{ background: #ffff6a; }}
     .p-water {{ background: #55a4e0; }}
     .p-build {{ background: #d5d5d5; }}
-    a:not(.btn) {{
+    .shots-panel {{
+      margin-bottom: 28px;
+    }}
+    .shots-header {{
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px 16px;
+      margin-bottom: 14px;
+    }}
+    .shots-header h2 {{
+      margin: 0;
+    }}
+    .shots-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }}
+    .shot-card {{
+      margin: 0;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }}
+    .shot-head {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }}
+    .shot-link {{
+      display: block;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      text-decoration: none;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }}
+    .shot-link:hover {{
+      transform: translateY(-2px);
+      border-color: var(--mtb);
+    }}
+    .shot-link img {{
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1268 / 866;
+      object-fit: cover;
+    }}
+    .shot-caption {{
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }}
+    a:not(.btn):not(.shot-link) {{
       color: var(--mtb);
       text-decoration: underline;
       text-underline-offset: 3px;
     }}
-    a:not(.btn):hover {{
+    a:not(.btn):not(.shot-link):hover {{
       color: #b7f5be;
     }}
     footer {{
@@ -685,7 +876,7 @@ def build_html(
       </div>
     </section>
 
-    <section class="panel" aria-label="Legenda mapy">
+{screenshots_section}    <section class="panel" aria-label="Legenda mapy">
       <h2>Legenda mapy</h2>
       <div class="legend-grid">
         <div class="leg-item"><span class="swatch swatch-line l-cycle"></span><span>Cyklotrasa (všechny varianty)</span></div>
@@ -732,12 +923,20 @@ def write_sharing_page(
     output_dir: Path = DEFAULT_OUTPUT,
     regions: str | list[str] | None = None,
     base_url: str | None = None,
+    screenshots_dir: Path | None = DEFAULT_SCREENSHOTS,
 ) -> Path:
     regions_cfg = json.loads(config_path.read_text(encoding="utf-8"))
     output_dir.mkdir(parents=True, exist_ok=True)
     resolved_base_url = resolve_base_url(base_url)
 
-    html_text = build_html(regions_cfg, output_dir, regions_filter=regions, base_url=resolved_base_url)
+    _sync_screenshots(screenshots_dir, output_dir / "screenshots")
+    html_text = build_html(
+        regions_cfg,
+        output_dir,
+        regions_filter=regions,
+        base_url=resolved_base_url,
+        screenshots_dir=screenshots_dir,
+    )
     target = _write_atomic(output_dir / "index.html", html_text)
     write_og_png(output_dir / "og-image.png")
 
