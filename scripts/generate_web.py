@@ -74,6 +74,22 @@ FAVICON_DATA_URI = (
     "%3Cpath d='M12 48 Q32 34 52 20' stroke='%23ec49c7' stroke-width='4' fill='none'/%3E"
     "%3C/svg%3E"
 )
+WEB_REGION_NAME_OVERRIDES = {
+    "Cesko": "Česko",
+    "Nemecko": "Německo",
+    "Albanie": "Albánie",
+    "Italie": "Itálie",
+    "Cesko + Slovensko": "Česko + Slovensko",
+    "Stredni Evropa": "Střední Evropa",
+}
+VARIANT_COMPARISON = (
+    ("mtb", "MTB", "Horská kola, lesní stezky", "Ano (červená, modrá, zelená, žlutá)", "Základní nezpevněné", "Ano (nejdetailnější)"),
+    ("mtb_lite", "MTB Lite", "MTB na starších / pomalejších Edge", "Ano", "Základní nezpevněné", "Ne (nejrychlejší)"),
+    ("road", "ROAD", "Silniční kolo a lehký gravel", "Ne", "Ne", "Ano"),
+    ("road_lite", "ROAD Lite", "Silniční kolo, úspora baterie", "Ne", "Ne", "Ne"),
+    ("gravel", "GRAVEL", "Gravel a bikepacking", "Ano (fázovaný překryv)", "Ano (grade 1–5)", "Ano"),
+    ("gravel_lite", "GRAVEL Lite", "Gravel s maximální odezvou displeje", "Ano (fázovaný překryv)", "Ano (grade 1–5)", "Ne"),
+)
 
 
 def format_size(size_bytes: int) -> str:
@@ -151,9 +167,11 @@ def collect_regions(
         latest_str = latest_dt.strftime("%d.%m.%Y %H:%M")
         latest_iso = latest_dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+        raw_name = cfg["name"]
+        web_name = WEB_REGION_NAME_OVERRIDES.get(raw_name, raw_name)
         items.append({
             "key": key,
-            "name": cfg["name"],
+            "name": web_name,
             "display_name": cfg["display_name"],
             "buffer_km": cfg.get("default_buffer_km", 0),
             "multi_source": len(cfg.get("geofabrik_sources") or []) > 1,
@@ -193,11 +211,13 @@ def _render_region_card(reg: dict) -> str:
     bc_buttons = [btn(reg.get(f"{var}_bc"), bc_label, "btn-sec") for var, _, bc_label, _ in VARIANT_UI]
     buttons = "\n".join(b for b in (*img_buttons, *bc_buttons) if b is not None)
 
+    border_note = f" – včetně {reg['buffer_km']}km pohraničního přesahu" if reg["buffer_km"] > 0 else ""
+
     return f"""
-    <article class="card" data-region="{html.escape(reg['key'])}">
+    <article class="card" id="region-{html.escape(reg['key'])}" data-region="{html.escape(reg['key'])}">
       <div class="card-head">
         <div>
-          <h3>{html.escape(reg['name'])} <span class="code">{html.escape(reg['key'].upper())}</span></h3>
+          <h3>{html.escape(reg['name'])} ({html.escape(reg['key'].upper())}){html.escape(border_note)}</h3>
           <div class="badges">{''.join(badges)}</div>
         </div>
         {status_html}
@@ -249,7 +269,7 @@ def _build_json_ld(
                     "contentUrl": content_url,
                     "contentSize": str(info.get("size_bytes", "")),
                 })
-        datasets.append({
+        dataset_item: dict = {
             "@type": "Dataset",
             "name": f"{reg['display_name']} ({reg['key'].upper()})",
             "description": (
@@ -260,9 +280,13 @@ def _build_json_ld(
             "license": "https://opendatacommons.org/licenses/odbl/",
             "isAccessibleForFree": True,
             "creator": creator,
+            "spatialCoverage": [{"@type": "Place", "name": reg["name"]}],
             "dateModified": reg["updated_iso"],
             "distribution": distributions,
-        })
+        }
+        if base_url:
+            dataset_item["url"] = f"{base_url}/#region-{reg['key']}"
+        datasets.append(dataset_item)
 
     payload: dict = {
         "@context": "https://schema.org",
@@ -277,6 +301,13 @@ def _build_json_ld(
     }
     if base_url:
         payload["url"] = f"{base_url}/"
+        payload["isPartOf"] = {
+            "@type": "WebSite",
+            "@id": f"{base_url}/#website",
+            "url": f"{base_url}/",
+            "name": "Garmin Cyklo Mapy CZ/SK",
+            "inLanguage": "cs",
+        }
     return (
         json.dumps(payload, ensure_ascii=False)
         .replace("&", "\\u0026")
@@ -346,6 +377,66 @@ def _render_screenshots_section(specs: list[tuple[str, str, str, str, str, str]]
     )
 
 
+def _render_comparison_table(regions: list[dict]) -> str:
+    size_col = "Velikost (.img)"
+    if regions:
+        region_labels = " / ".join(r["key"].upper() for r in regions)
+        size_col = f"Velikost {region_labels} (.img)"
+    rows = []
+    for var_key, title, audience, trails, surfaces, dem in VARIANT_COMPARISON:
+        if regions:
+            sizes = [
+                (reg.get(f"{var_key}_img") or {}).get("size", "—")
+                for reg in regions
+            ]
+            size_text = " / ".join(sizes)
+        else:
+            size_text = "—"
+        rows.append(
+            "<tr>"
+            f"<td><strong>{html.escape(title)}</strong></td>"
+            f"<td>{html.escape(audience)}</td>"
+            f"<td>{html.escape(trails)}</td>"
+            f"<td>{html.escape(surfaces)}</td>"
+            f"<td>{html.escape(dem)}</td>"
+            f"<td class=\"num\">{html.escape(size_text)}</td>"
+            "</tr>"
+        )
+    rows_html = "\n          ".join(rows)
+    return (
+        '    <section class="panel table-panel" aria-label="Přehledové srovnání variant map">\n'
+        "      <h2>Přehledové srovnání variant: MTB, ROAD, GRAVEL a Lite</h2>\n"
+        '      <div class="table-wrap">\n'
+        '        <table class="cmp-table">\n'
+        "          <thead>\n"
+        "            <tr>\n"
+        "              <th>Varianta</th>\n"
+        "              <th>Pro koho se hodí</th>\n"
+        "              <th>Turistické trasy (KČT)</th>\n"
+        "              <th>Povrchy cest (G1–G5)</th>\n"
+        "              <th>DEM stínování terénu</th>\n"
+        f"              <th>{html.escape(size_col)}</th>\n"
+        "            </tr>\n"
+        "          </thead>\n"
+        "          <tbody>\n"
+        f"          {rows_html}\n"
+        "          </tbody>\n"
+        "        </table>\n"
+        "      </div>\n"
+        "    </section>\n"
+    )
+
+
+def _format_human_region_list(names: list[str]) -> str:
+    if not names:
+        return "Česko a Slovensko"
+    if len(names) == 1:
+        return names[0]
+    if len(names) == 2:
+        return f"{names[0]} a {names[1]}"
+    return ", ".join(names[:-1]) + f" a {names[-1]}"
+
+
 def build_html(
     regions_cfg: dict,
     output_dir: Path,
@@ -362,17 +453,27 @@ def build_html(
     resolved_base_url = resolve_base_url(base_url)
 
     region_names = ", ".join(r["name"] for r in regions)
-    page_title = "Cyklo mapy pro Garmin Edge & BaseCamp – MTB, ROAD, GRAVEL"
+    human_regions = _format_human_region_list([r["name"] for r in regions])
     if region_names:
+        page_title = f"Cyklo mapy pro Garmin Edge a BaseCamp zdarma ({region_names}) – MTB, ROAD, GRAVEL"
         page_desc = (
-            f"Aktuální cyklistické mapy pro Garmin Edge a BaseCamp ({region_names}) "
-            "ve variantách MTB, ROAD, GRAVEL a Lite. Cyklotrasy, vrstevnice, DEM a povrchy cest z OpenStreetMap."
+            f"Zdarma denně aktualizované cyklo mapy pro Garmin Edge a BaseCamp ({region_names}). "
+            "Varianty MTB, ROAD, GRAVEL a Lite z OSM s DEM a vrstevnicemi."
         )
     else:
+        page_title = "Cyklo mapy pro Garmin Edge a BaseCamp zdarma (Česko, Slovensko) – MTB, ROAD, GRAVEL"
         page_desc = (
-            "Minimalistické cyklistické mapy pro Garmin Edge a BaseCamp ve variantách MTB, ROAD, GRAVEL a Lite. "
-            "Cyklotrasy, vrstevnice, DEM a hlášení povrchu cest z OpenStreetMap."
+            "Zdarma denně aktualizované cyklo mapy pro Garmin Edge a BaseCamp (Česko, Slovensko). "
+            "Varianty MTB, ROAD, GRAVEL a Lite z OSM s DEM a vrstevnicemi."
         )
+    og_title = "Cyklo mapy pro Garmin Edge a BaseCamp zdarma – MTB, ROAD, GRAVEL"
+    og_desc = (
+        f"Minimalistické a rychlé OSM mapy pro {human_regions} s 50km přesahem, vrstevnicemi, "
+        "DEM/LiDAR stínováním a povrchy cest. Aktualizace každý den v 02:00 UTC."
+    )
+    twitter_title = "Cyklo mapy pro Garmin Edge & BaseCamp zdarma (CZ/SK)"
+    twitter_desc = "Denně aktualizované MTB, ROAD, GRAVEL a Lite mapy z OpenStreetMap pro Garmin Edge a BaseCamp."
+    h1_text = f"Cyklo mapy pro Garmin Edge a BaseCamp zdarma ({human_regions})"
     canonical_tags = ""
     og_url_tag = ""
     og_image_url = "og-image.png"
@@ -388,6 +489,7 @@ def build_html(
     og_image_esc = html.escape(og_image_url)
     og_image_alt = html.escape("Cyklo mapy pro Garmin Edge a BaseCamp – MTB, ROAD, GRAVEL a Lite")
     json_ld = _build_json_ld(regions, resolved_base_url, page_title, page_desc, generated_iso)
+    comparison_section = _render_comparison_table(regions)
     screenshots_section = _render_screenshots_section(_collect_available_screenshots(output_dir, screenshots_dir))
 
     if regions:
@@ -408,16 +510,16 @@ def build_html(
   <title>{html.escape(page_title)}</title>
   <meta name="description" content="{html.escape(page_desc)}">
   <meta name="keywords" content="Garmin Edge mapy, OSM mapy Garmin, cyklomapy Garmin, MTB mapa, gravel mapa, BaseCamp mapy, turistické trasy Garmin, OpenStreetMap, vrstevnice Garmin">
-  <meta name="robots" content="index, follow">
+  <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="theme-color" content="#0f1411">
-  <meta name="application-name" content="Cyklo Mapy">
+  <meta name="application-name" content="Garmin Cyklo Mapy CZ/SK">
   <meta name="apple-mobile-web-app-title" content="Cyklo Mapy">
   <meta name="format-detection" content="telephone=no">
 {canonical_tags}  <meta property="og:type" content="website">
   <meta property="og:locale" content="cs_CZ">
-  <meta property="og:site_name" content="Cyklo Mapy">
-  <meta property="og:title" content="{html.escape(page_title)}">
-  <meta property="og:description" content="{html.escape(page_desc)}">
+  <meta property="og:site_name" content="Garmin Cyklo Mapy CZ/SK">
+  <meta property="og:title" content="{html.escape(og_title)}">
+  <meta property="og:description" content="{html.escape(og_desc)}">
   <meta property="og:updated_time" content="{html.escape(generated_iso)}">
 {og_url_tag}  <meta property="og:image" content="{og_image_esc}">
 {og_secure_tag}  <meta property="og:image:type" content="image/png">
@@ -425,8 +527,8 @@ def build_html(
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="{og_image_alt}">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{html.escape(page_title)}">
-  <meta name="twitter:description" content="{html.escape(page_desc)}">
+  <meta name="twitter:title" content="{html.escape(twitter_title)}">
+  <meta name="twitter:description" content="{html.escape(twitter_desc)}">
   <meta name="twitter:image" content="{og_image_esc}">
   <meta name="twitter:image:alt" content="{og_image_alt}">
   <link rel="icon" href="favicon.ico" sizes="any">
@@ -819,6 +921,68 @@ def build_html(
       color: var(--muted);
       line-height: 1.45;
     }}
+    .table-panel {{
+      margin-bottom: 28px;
+    }}
+    .table-wrap {{
+      overflow-x: auto;
+    }}
+    .cmp-table {{
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }}
+    .cmp-table th, .cmp-table td {{
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }}
+    .cmp-table th {{
+      color: var(--text);
+      font-weight: 700;
+      background: var(--surface-2);
+      white-space: nowrap;
+    }}
+    .cmp-table td {{
+      color: var(--muted);
+    }}
+    .cmp-table td.num {{
+      white-space: nowrap;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }}
+    .faq-panel {{
+      margin-top: 28px;
+    }}
+    .faq-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }}
+    .faq-item {{
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }}
+    .faq-item h3 {{
+      margin: 0 0 6px;
+      font-size: 0.98rem;
+      color: var(--text);
+    }}
+    .faq-item p {{
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }}
+    .changelog-panel {{
+      margin-top: 28px;
+    }}
+    .changelog-list li {{
+      margin-bottom: 8px;
+    }}
     a:not(.btn):not(.shot-link) {{
       color: var(--mtb);
       text-decoration: underline;
@@ -845,11 +1009,11 @@ def build_html(
   <div class="wrap">
     <header>
       <span class="eyebrow">Cyklo • Garmin Edge &amp; BaseCamp</span>
-      <h1>Minimalistické mapové podklady pro cyklisty</h1>
+      <h1>{html.escape(h1_text)}</h1>
       <p>
-        Přehledné mapy bez zbytečného balastu pro rychlé vykreslování, delší výdrž baterie a jasné odbočky včetně povrchu cesty
-        (např. <code>Modra, Pesina</code>, <code>Zelena, Sut</code>, <code>Polnacka</code>).
-        Obsahují cyklotrasy, výškový model terénu (DEM), vrstevnice a pro Česko a Slovensko i 50km příhraniční přesah.
+        Stáhněte si zdarma minimalistické, denně aktualizované cyklistické mapy z OpenStreetMap pro cyklopočítače Garmin Edge a program Garmin BaseCamp (Windows i macOS).
+        Pokrývají {html.escape(human_regions)} včetně 50km pohraničního přesahu a jsou dostupné ve variantách <strong>MTB</strong>, <strong>ROAD</strong>, <strong>GRAVEL</strong> a rychlejších verzích <strong>Lite</strong> bez stínování terénu (DEM).
+        Díky vrstevnicím, výškovým datům (Copernicus DEM / Sonny LiDAR DTM), rozlišení povrchů cest a čistému stylu bez zbytečného balastu se mapy rychle vykreslují a šetří baterii.
       </p>
       <div class="stats">
         <span>Dostupné regiony: <strong>{len(regions)}</strong></span>
@@ -861,16 +1025,16 @@ def build_html(
 
     <main>
       <div class="toolbar">
-        <h2>Stáhnout mapy</h2>
+        <h2>Stáhnout mapy pro Garmin (.img) a BaseCamp (.zip)</h2>
       </div>
 
       <section class="grid" id="cards" aria-label="Dostupné mapy ke stažení">
         {cards_html}
       </section>
 
-      <section class="two-col" aria-label="Návod a přehled variant">
+{comparison_section}      <section class="two-col" aria-label="Návod a přehled variant">
       <div class="panel">
-        <h2>Jak nahrát mapu do Garminu</h2>
+        <h2>Jak nahrát mapu do Garmin Edge a BaseCamp (návod krok za krokem)</h2>
         <ol>
           <li>Stáhněte soubor <code>.img</code> (verze <strong>MTB</strong>, <strong>ROAD</strong>, <strong>GRAVEL</strong> nebo jejich odlehčenou <strong>Lite</strong> variantu).</li>
           <li>Připojte Garmin přes USB a zkopírujte soubor do složky <code>Garmin/</code> v zařízení (např. <code>Garmin/cz_mtb.img</code>).</li>
@@ -879,7 +1043,7 @@ def build_html(
       </div>
 
       <div class="panel">
-        <h2>Varianty map &amp; BaseCamp</h2>
+        <h2>Srovnání variant: MTB, ROAD, GRAVEL a Lite (bez DEM)</h2>
         <ul>
           <li><strong>MTB / MTB Lite</strong>: klasická terénní verze – červené/modré/zelené/žluté turistické trasy, cyklotrasy, pole, elektrické vedení a výrazné pěšiny.</li>
           <li><strong>ROAD / ROAD Lite</strong>: čistší varianta pro silnici a lehký gravel – cyklotrasy a zpevněné cesty, vynechává turistické značky, pole a dráty.</li>
@@ -891,7 +1055,7 @@ def build_html(
     </section>
 
 {screenshots_section}    <section class="panel" aria-label="Legenda mapy">
-      <h2>Legenda mapy</h2>
+      <h2>Legenda mapy a značení povrchů cest (OSM Grade 1–5)</h2>
       <div class="legend-grid">
         <div class="leg-item"><span class="swatch swatch-line l-cycle"></span><span>Cyklotrasa (všechny varianty)</span></div>
         <div class="leg-item"><span class="swatch swatch-line l-red"></span><span>Červená turistická (MTB / GRAVEL)</span></div>
@@ -913,6 +1077,42 @@ def build_html(
         <div class="leg-item"><span class="swatch p-water"></span><span>Vodní plocha / tok</span></div>
         <div class="leg-item"><span class="swatch p-build"></span><span>Zástavba a budovy</span></div>
       </div>
+    </section>
+
+    <section class="panel faq-panel" aria-label="Časté dotazy a kompatibilita">
+      <h2>Časté dotazy a kompatibilita se zařízeními Garmin</h2>
+      <div class="faq-grid">
+        <div class="faq-item">
+          <h3>Které modely Garmin jsou podporovány?</h3>
+          <p>Mapy fungují na cyklopočítačích s podporou <code>.img</code> map a dostatečnou volnou pamětí (např. Garmin Edge 530/540/830/840/1030/1040/1050 a Edge Explore 2). Starší přístroje s malou interní pamětí kolem 100 MB (např. Edge 520) celé soubory CZ/SK nepojmou. Zkušenosti s konkrétním modelem můžete sdílet v <a href="https://github.com/jacombo/garmin/discussions/1" target="_blank" rel="noopener noreferrer">GitHub Discussions</a>.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Proč zvolit verzi Lite místo plné verze s DEM?</h3>
+          <p>Varianty Lite mají shodný vzhled, cesty i vrstevnice jako plné verze, ale bez vkládání DEM stínování terénu. Výsledný soubor je menší, mapa se na displeji Edge vykresluje znatelně rychleji a šetří baterii; výškový profil trasy a ClimbPro fungují i nadále z dat nahrané trasy nebo interní DEM mapy.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Proč jsou názvy odboček a povrchů bez diakritiky?</h3>
+          <p>Názvy typu <code>Modra, Pesina</code>, <code>Zelena, Sut</code> nebo <code>Polnacka</code> jsou záměrně bez diakritiky (kódování Latin1), aby se na všech generacích navigací Garmin zobrazovaly čistě a bez rozbitých znaků.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Jak předejít zamrzání nebo překryvu map?</h3>
+          <p>V nastavení zvoleného profilu aktivity (<em>Navigace → Mapa → Informace o mapě</em>) mějte v daný okamžik zapnutou pouze jednu cyklo mapu a původní mapu regionu (např. Garmin TopoActive) i další varianty z tohoto webu vypněte, jinak může docházet k pomalému vykreslování nebo konfliktům při výpočtu trasy.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Jak mapu v Garminu aktualizovat?</h3>
+          <p>Aktualizace v zařízení neprobíhá automaticky. Kdykoli si zde stáhněte čerstvý soubor <code>.img</code> (generovaný automaticky každý den v 02:00 UTC) a přes USB jej přepište ve složce <code>Garmin/</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel changelog-panel" aria-label="Historie úprav a zdrojová data">
+      <h2>Historie úprav a zdrojová data</h2>
+      <ul class="changelog-list">
+        <li><strong>Prosinec 2026:</strong> Oprava automatického stahování Copernicus DEM GLO-30 dlaždic (plné mapy znovu obsahují DEM stínování terénu i vrstevnice), přidání náhledů GPXSee a optimalizace pro denní generování CZ a SK.</li>
+        <li><strong>Styl GRAVEL &amp; GRAVEL Lite:</strong> Rozlišení 5 úrovní polních/lesních cest (<code>grade1–5</code>), fázovaný nepřekrývající se souběh KČT turistických značek, přívozy a bikepackingové POI.</li>
+        <li><strong>Lite varianty &amp; BaseCamp:</strong> Přidány odlehčené varianty <code>mtb_lite</code>, <code>road_lite</code> a <code>gravel_lite</code> bez DEM a kompletní podpora BaseCamp <code>_basecamp.zip</code> archivů.</li>
+        <li><strong>Zdrojová data:</strong> OpenStreetMap (ODbL), výškový model Copernicus DEM GLO-30 / Sonny LiDAR DTM (CC BY 4.0), adresní hranice <code>bounds-latest</code>.</li>
+      </ul>
     </section>
     </main>
 
@@ -957,14 +1157,20 @@ def write_sharing_page(
 
     robots_lines = ["User-agent: *", "Allow: /"]
     if resolved_base_url:
+        allowed = resolve_allowed_regions(regions)
+        collected_regions = collect_regions(regions_cfg, output_dir, allowed_regions=allowed)
         robots_lines.append(f"Sitemap: {resolved_base_url}/sitemap.xml")
-        today_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        lastmod_iso = (
+            max(r["updated_iso"][:10] for r in collected_regions)
+            if collected_regions
+            else datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        )
         sitemap_xml = (
             '<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
             "  <url>\n"
             f"    <loc>{html.escape(resolved_base_url)}/</loc>\n"
-            f"    <lastmod>{today_iso}</lastmod>\n"
+            f"    <lastmod>{lastmod_iso}</lastmod>\n"
             "    <changefreq>daily</changefreq>\n"
             "    <priority>1.0</priority>\n"
             "  </url>\n"

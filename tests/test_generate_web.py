@@ -135,6 +135,14 @@ class TestCollectAndRenderHtml(unittest.TestCase):
             self.assertIn('href="at_road_lite.img"', populated)
             self.assertIn("Rakousko &amp; &lt;Test&gt;", populated)
             self.assertNotIn("Rakousko & <Test>", populated)
+            self.assertIn("Česko (CZ) – včetně 50km pohraničního přesahu", populated)
+            self.assertIn("Česko + Slovensko (CZSK) – včetně 50km pohraničního přesahu", populated)
+            self.assertIn("<h1>Cyklo mapy pro Garmin Edge a BaseCamp zdarma (", populated)
+            self.assertIn("Přehledové srovnání variant: MTB, ROAD, GRAVEL a Lite", populated)
+            self.assertIn("Časté dotazy a kompatibilita se zařízeními Garmin", populated)
+            self.assertIn("Historie úprav a zdrojová data", populated)
+            self.assertNotIn("FAQPage", populated)
+            self.assertNotIn("HowTo", populated)
             self.assertIn('href="https://github.com/jacombo/garmin/discussions/1"', populated)
 
     def test_write_sharing_page_and_cli_main(self) -> None:
@@ -186,6 +194,7 @@ class TestCollectAndRenderHtml(unittest.TestCase):
             cfg_path.write_text(json.dumps(self.regions_cfg), encoding="utf-8")
             out_dir.mkdir()
             (out_dir / "cz_gravel.img").write_bytes(b"g" * 2048)
+            os.utime(out_dir / "cz_gravel.img", (1_700_000_000, 1_700_000_000))
 
             with patch.object(
                 sys,
@@ -202,6 +211,7 @@ class TestCollectAndRenderHtml(unittest.TestCase):
 
             self.assertEqual(rc, 0)
             html_text = (out_dir / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<meta name="robots" content="index, follow, max-image-preview:large">', html_text)
             self.assertIn('<link rel="canonical" href="https://mapy.example.cz/">', html_text)
             self.assertIn('<meta property="og:url" content="https://mapy.example.cz/">', html_text)
             self.assertIn('<meta property="og:image" content="https://mapy.example.cz/og-image.png">', html_text)
@@ -224,18 +234,22 @@ class TestCollectAndRenderHtml(unittest.TestCase):
             ld = json.loads(html_text[start:end].replace("<\\/", "</"))
             self.assertEqual(ld["@type"], "DataCatalog")
             self.assertEqual(ld["url"], "https://mapy.example.cz/")
+            self.assertEqual(ld["isPartOf"]["@type"], "WebSite")
             self.assertEqual(ld["creator"]["@type"], "Organization")
             self.assertEqual(ld["creator"]["name"], "Garmin Cyklo")
             self.assertEqual(ld["creator"]["url"], "https://mapy.example.cz/")
             self.assertEqual(len(ld["dataset"]), 1)
             self.assertTrue(ld["dataset"][0]["isAccessibleForFree"])
             self.assertEqual(ld["dataset"][0]["creator"], ld["creator"])
+            self.assertEqual(ld["dataset"][0]["url"], "https://mapy.example.cz/#region-cz")
+            self.assertEqual(ld["dataset"][0]["spatialCoverage"], [{"@type": "Place", "name": "Česko"}])
             self.assertEqual(ld["dataset"][0]["distribution"][0]["contentUrl"], "https://mapy.example.cz/cz_gravel.img")
 
             robots = (out_dir / "robots.txt").read_text(encoding="utf-8")
             self.assertIn("Sitemap: https://mapy.example.cz/sitemap.xml", robots)
             sitemap = (out_dir / "sitemap.xml").read_text(encoding="utf-8")
             self.assertIn("<loc>https://mapy.example.cz/</loc>", sitemap)
+            self.assertIn("<lastmod>2023-11-14</lastmod>", sitemap)
             self.assertIn("<changefreq>daily</changefreq>", sitemap)
 
 
