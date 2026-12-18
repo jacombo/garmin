@@ -1,0 +1,69 @@
+# 1. Výchozí server: Okamžitě zahodí všechny požadavky na holou IP adresu bez jakékoli odpovědi
+server {
+    listen 8443 ssl default_server;
+    http2 on;
+    server_name _;
+
+    server_tokens off;
+
+    ssl_certificate     /etc/nginx/ssl/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    return 444;
+}
+
+# 2. Hlavní server pro vaši doménu
+server {
+    listen 8443 ssl;
+    http2 on;
+    server_name jakubcovi.eu *.jakubcovi.eu;
+
+    # Načtení skutečných IP adres z Cloudflare
+    include /etc/nginx/conf.d/cloudflare.conf;
+
+    port_in_redirect off;
+    absolute_redirect off;
+
+    # Skrytí verze Nginxu v hlavičkách a chybových stránkách
+    server_tokens off;
+
+    ssl_certificate     /etc/nginx/ssl/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    # --- Authenticated Origin Pulls (Ověření certifikátu Cloudflare) ---
+    ssl_client_certificate /etc/nginx/ssl/cloudflare.crt;
+    ssl_verify_client on;
+    # ------------------------------------------------------------------
+
+    # Základní bezpečnostní hlavičky
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    resolver 127.0.0.11 valid=1s ipv6=off;
+    resolver_timeout 1s;
+
+
+    # Povolení pouze běžných HTTP metod (blokuje zbytečné skenery)
+    if ($request_method !~ ^(GET|HEAD)$) {
+        return 444;
+    }
+
+    # Zablokuje přístup ke skrytým souborům a složkám (.git, .env, .ssh...), kromě .well-known
+    location ~* /\.(?!well-known(?:/|$)).* {
+        return 444;
+    }
+
+    # Okamžité ukončení spojení při pokusu o stažení známých citlivých souborů a klíčů
+    location ~* /(?:id_rsa|id_dsa|id_ed25519|wp-config\.php)(?:$|[/?#]) {
+        return 444;
+    }
+
+    location / {
+        root   /usr/share/nginx/html;
+        index  index.html index.htm;
+    }
+}
+

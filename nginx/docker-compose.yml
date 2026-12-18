@@ -1,0 +1,19 @@
+services:
+  nginx:
+    image: nginx/nginx-unprivileged:alpine
+    container_name: my-nginx
+    user: "1001:1001"
+    ports:
+      - "443:8443/tcp"
+      - "443:8443/udp"
+    volumes:
+      - ${HOME}/nginx/nginx-html:/usr/share/nginx/html:ro
+      - ${HOME}/nginx/nginx-ssl:/etc/nginx/ssl:ro
+      - ${HOME}/nginx/nginx-conf:/etc/nginx/conf.d:ro
+    networks:
+      - frontend_net
+    restart: unless-stopped
+
+networks:
+  frontend_net:
+    driver: bridge
